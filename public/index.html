@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FreshTrack — Smart Food Inventory by FoodSync Technologies</title>
+  <meta name="description" content="FreshTrack ranks your groceries by expiry, tells you what to cook first, tracks calories and shows how much food you waste.">
+  <link rel="icon" href="/logo.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/landing.css">
+</head>
+<body>
+
+<header class="nav" id="nav">
+  <div class="wrap nav-inner">
+    <a href="/" class="logo"><img src="/logo.svg" alt=""><span>Fresh<b>Track</b></span></a>
+    <nav class="nav-links" id="navLinks">
+      <a href="#priority">Priority system</a>
+      <a href="#features">Features</a>
+      <a href="#how">How it works</a>
+      <a href="#pricing">Pricing</a>
+      <a href="#about">About us</a>
+    </nav>
+    <div class="nav-cta" id="navCta">
+      <a href="/app#/login" class="btn btn-ghost btn-sm">Log in</a>
+      <a href="/app#/register" class="btn btn-primary btn-sm">Start free</a>
+    </div>
+    <button class="icon-btn nav-toggle" id="navToggle" aria-label="Open menu">☰</button>
+  </div>
+</header>
+
+<main>
+  <!-- HERO -->
+  <section class="hero">
+    <div class="wrap hero-grid">
+      <div>
+        <span class="eyebrow">🇲🇾 Smart food inventory for Malaysian homes</span>
+        <h1>Know what to eat <span class="hl">before</span> it goes to waste.</h1>
+        <p class="lead">FreshTrack keeps track of your groceries, ranks them by expiry date and tells you what to cook first. It also tracks your calories, protein and sugar, so cutting waste and eating well go together.</p>
+        <div class="hero-cta">
+          <a href="/app#/register" class="btn btn-primary btn-lg">Start free — RM0</a>
+          <button class="btn btn-ghost btn-lg" data-demo>▶ Try the live demo</button>
+        </div>
+        <p class="small muted">No credit card needed · Free plan forever · Upgrade to Plus for RM5.90/month</p>
+      </div>
+
+      <div class="hero-visual" aria-hidden="true">
+        <div class="mock">
+          <div class="mock-head">
+            <div><div class="mock-title">Use these first</div><div class="mock-sub">Ranked by expiry date</div></div>
+            <span class="badge s-urgent">RM33.50 at risk</span>
+          </div>
+          <ol class="mock-list">
+            <li><span class="rank">1</span><span class="em">🥬</span><div><b>Spinach (Bayam)</b><small>Expires today</small></div><span class="badge s-today">Use today</span></li>
+            <li><span class="rank">2</span><span class="em">🍗</span><div><b>Chicken (Ayam)</b><small>1 day left</small></div><span class="badge s-urgent">Urgent</span></li>
+            <li><span class="rank">3</span><span class="em">🥛</span><div><b>Fresh milk</b><small>2 days left</small></div><span class="badge s-urgent">Urgent</span></li>
+            <li><span class="rank">4</span><span class="em">🧈</span><div><b>Tofu (Tauhu)</b><small>3 days left</small></div><span class="badge s-soon">Use soon</span></li>
+          </ol>
+          <div class="mock-recipe">
+            <span class="em big">🍳</span>
+            <div><b>Cook tonight: Telur Dadar Sayur</b><small>Uses spinach, tomato &amp; eggs · 210 kcal · 14 g protein</small></div>
+          </div>
+        </div>
+        <div class="float f1"><b>RM2.80</b><small>of food rescued tonight</small></div>
+        <div class="float f2">🔔 <span><b>Kangkung</b> expires tomorrow</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- PROBLEM -->
+  <section class="band">
+    <div class="wrap stats">
+      <div><b>~17,000</b><span>tonnes of food waste are thrown away in Malaysia every day</span></div>
+      <div><b>~6,000</b><span>tonnes of that is still edible food (2025 estimate)</span></div>
+      <div><b>45%</b><span>of Malaysia's household waste is food waste</span></div>
+    </div>
+    <p class="wrap source small">Sources: SWCorp figures reported by The Star (2021) and New Straits Times (June 2026).</p>
+  </section>
+
+  <section class="section">
+    <div class="wrap two-col">
+      <div>
+        <span class="eyebrow">The problem</span>
+        <h2>We buy food with good intentions, then forget it at the back of the fridge.</h2>
+      </div>
+      <div class="problem-list">
+        <div><span>🧊</span><p><b>Out of sight, out of mind.</b> People forget what they bought and when it expires.</p></div>
+        <div><span>🛒</span><p><b>Double buying.</b> We buy things we already have at home because we can't remember.</p></div>
+        <div><span>🤷</span><p><b>"What should I cook?"</b> Other expiry apps only store dates. They don't help you decide what to cook.</p></div>
+        <div><span>💸</span><p><b>Wasted money and health goals.</b> Spoiled food costs money, and unplanned meals often turn into takeaway.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- PRIORITY SYSTEM -->
+  <section class="section alt" id="priority">
+    <div class="wrap">
+      <div class="center head">
+        <span class="eyebrow">What makes FreshTrack different</span>
+        <h2>A Priority-Based Food Management System</h2>
+        <p class="lead">FreshTrack doesn't just record expiry dates. It helps you decide what to do with the food you already have.</p>
+      </div>
+      <div class="pillars">
+        <article><div class="num">01</div><h3>Ranks food by expiry date</h3><p>Every item is sorted automatically, with the most urgent first. When two items expire on the same day, the more expensive one ranks higher.</p></article>
+        <article><div class="num">02</div><h3>Highlights what to use first</h3><p>Colour-coded labels (<em>Expired, Use today, Urgent, Use soon, Fresh</em>) show what needs attention and how much money is at risk.</p></article>
+        <article><div class="num">03</div><h3>Recipes from what you have</h3><p>Suggests recipes that use your nearly-expired ingredients first. When you cook one, FreshTrack updates your inventory for you.</p></article>
+        <article><div class="num">04</div><h3>Tracks food waste</h3><p>Every item you use or throw away is recorded. The analytics show patterns, and the shopping list tells you to buy less of what you keep wasting.</p></article>
+      </div>
+      <div class="ladder">
+        <div class="step s-expired">Expired</div><div class="arrow">→</div>
+        <div class="step s-today">Use today</div><div class="arrow">→</div>
+        <div class="step s-urgent">1–2 days</div><div class="arrow">→</div>
+        <div class="step s-soon">Use soon</div><div class="arrow">→</div>
+        <div class="step s-fresh">Fresh</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FEATURES -->
+  <section class="section" id="features">
+    <div class="wrap">
+      <div class="center head">
+        <span class="eyebrow">Features</span>
+        <h2>Everything your kitchen needs in one place</h2>
+      </div>
+      <div class="features">
+        <div class="feat"><span>📦</span><h3>Food inventory</h3><p>Add groceries in seconds. FreshTrack knows 45 common Malaysian groceries and fills in the expiry date, unit and price.</p></div>
+        <div class="feat"><span>🔔</span><h3>Expiry reminders</h3><p>In-app and browser alerts before food expires. You choose how many days ahead.</p></div>
+        <div class="feat"><span>🍳</span><h3>Smart recipes</h3><p>24 local and healthy recipes ranked by how many expiring items they use up.</p></div>
+        <div class="feat"><span>🥗</span><h3>Calorie &amp; macro tracking</h3><p>Log meals and track calories, protein, carbs, fat and sugar against your daily targets.</p></div>
+        <div class="feat"><span>🎯</span><h3>"What should I eat?"</h3><p>Suggests meals that fit your remaining calories and protein, using food you already have.</p></div>
+        <div class="feat"><span>🍱</span><h3>Meal prep planner <em class="badge badge-plus">Plus</em></h3><p>Plans a full week of meals around your inventory and goals. One click adds missing ingredients to your shopping list.</p></div>
+        <div class="feat"><span>🛒</span><h3>Smart shopping list</h3><p>Warns you when you already have something at home and suggests what to restock or buy less of.</p></div>
+        <div class="feat"><span>📊</span><h3>Food waste analytics</h3><p>See your waste rate, the money you've wasted and saved, your most-wasted foods and your weekly trend.</p></div>
+        <div class="feat"><span>👨‍👩‍👧</span><h3>Household sharing <em class="badge badge-plus">Plus</em></h3><p>Share one inventory with your family or housemates. One Plus subscription covers everyone.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- HOW IT WORKS -->
+  <section class="section alt" id="how">
+    <div class="wrap">
+      <div class="center head">
+        <span class="eyebrow">How it works</span>
+        <h2>From grocery bag to empty fridge in 7 steps</h2>
+      </div>
+      <ol class="flow">
+        <li><b>Register / Log in</b><span>Create a free account in 30 seconds.</span></li>
+        <li><b>Home dashboard</b><span>See your priority list, alerts and today's nutrition at a glance.</span></li>
+        <li><b>Add food items</b><span>Pick from the catalogue. The expiry date and price fill in automatically.</span></li>
+        <li><b>Monitor expiry dates</b><span>Items are ranked by expiry and colour-coded by urgency.</span></li>
+        <li><b>Receive notifications</b><span>Get reminded before food goes bad, not after.</span></li>
+        <li><b>Use recipes / update inventory</b><span>Cook a suggested recipe and the ingredients are deducted automatically.</span></li>
+        <li><b>View food waste analytics</b><span>Track your progress and shop smarter next time.</span></li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- PRICING -->
+  <section class="section" id="pricing">
+    <div class="wrap">
+      <div class="center head">
+        <span class="eyebrow">Pricing</span>
+        <h2>Start free. Upgrade when you're ready.</h2>
+        <p class="lead">A freemium model: the core features are free for everyone. Plus is for power users and families.</p>
+      </div>
+      <div class="plans">
+        <div class="plan">
+          <span class="badge badge-free">Free</span>
+          <h3>FreshTrack Basic</h3>
+          <div class="price">RM0<small>/forever</small></div>
+          <ul>
+            <li>Food inventory (up to 25 items)</li>
+            <li>Priority ranking &amp; expiry reminders</li>
+            <li>Basic shopping list</li>
+            <li>Top 3 recipe suggestions</li>
+            <li>Calorie tracking</li>
+            <li>30-day waste summary</li>
+          </ul>
+          <a href="/app#/register" class="btn btn-ghost btn-block">Start free</a>
+        </div>
+        <div class="plan featured">
+          <span class="ribbon">Most popular</span>
+          <span class="badge badge-plus">Premium</span>
+          <h3>FreshTrack Plus</h3>
+          <div class="price">RM5.90<small>/month</small></div>
+          <ul>
+            <li><b>Unlimited</b> inventory</li>
+            <li><b>Advanced analytics</b>: trends, categories, insights</li>
+            <li><b>Personalised recipes</b>: full library and diet filters</li>
+            <li>Full macro targets and a weekly meal prep planner</li>
+            <li><b>Household sharing</b>: one plan for the whole family</li>
+            <li><b>Advanced shopping recommendations</b></li>
+          </ul>
+          <a href="/app#/register?plan=plus" class="btn btn-plus btn-block">Get Plus</a>
+        </div>
+      </div>
+      <p class="center small muted">About the cost of one teh tarik a week. Cancel anytime.</p>
+    </div>
+  </section>
+
+  <!-- ABOUT -->
+  <section class="section alt" id="about">
+    <div class="wrap two-col">
+      <div>
+        <span class="eyebrow">About us</span>
+        <h2>FoodSync Technologies Sdn. Bhd.</h2>
+        <p>We are a Malaysian food-tech startup. We build simple tools that help households waste less food, save money and eat healthier.</p>
+        <p>FreshTrack is our first product. It is a smart food inventory that turns the groceries you already have into a clear plan for what to eat next.</p>
+      </div>
+      <div class="mv">
+        <div class="card"><h3>🎯 Mission</h3><p>To help every Malaysian household use the food they buy, through simple, data-driven planning.</p></div>
+        <div class="card"><h3>🌱 Vision</h3><p>A Malaysia where good food ends up on plates, not in landfills.</p></div>
+        <div class="card"><h3>🤝 SDG alignment</h3><p>Supports UN SDG 12.3: halving per-capita food waste at the retail and consumer level by 2030.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section class="section" id="faq">
+    <div class="wrap narrow">
+      <div class="center head"><span class="eyebrow">FAQ</span><h2>Questions? We've got answers.</h2></div>
+      <details><summary>Do I have to type in every expiry date?</summary><p>No. Choose an item from the catalogue and FreshTrack fills in a typical shelf life. You can always change it to the date printed on the package.</p></details>
+      <details><summary>How does FreshTrack decide what to prioritise?</summary><p>Items are ranked by days until expiry. When two items expire on the same day, the more expensive one comes first. Recipes score higher when they use more of your urgent ingredients.</p></details>
+      <details><summary>Is the calorie information accurate?</summary><p>Nutrition values are approximate averages per 100 g. They're good for everyday tracking, but they are not medical advice.</p></details>
+      <details><summary>Can my family share one inventory?</summary><p>Yes, with FreshTrack Plus. Share your invite code and everyone in your home sees and updates the same inventory and shopping list.</p></details>
+      <details><summary>Can I cancel Plus anytime?</summary><p>Yes. You go back to the Free plan and keep all your data.</p></details>
+    </div>
+  </section>
+
+  <!-- CTA -->
+  <section class="cta-band">
+    <div class="wrap center">
+      <h2>Your fridge has a story. Let FreshTrack write a better ending.</h2>
+      <div class="hero-cta center-x">
+        <a href="/app#/register" class="btn btn-lg btn-white">Create free account</a>
+        <button class="btn btn-lg btn-outline-white" data-demo>Try the demo</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <div class="wrap foot-grid">
+    <div>
+      <a href="/" class="logo"><img src="/logo.svg" alt=""><span>Fresh<b>Track</b></span></a>
+      <p class="small muted">Smart food inventory, healthier meals, less waste.</p>
+    </div>
+    <div class="small"><b>Product</b><a href="#features">Features</a><a href="#pricing">Pricing</a><a href="/app">Open app</a></div>
+    <div class="small"><b>Company</b><a href="#about">About FoodSync</a><a href="mailto:hello@foodsync.my">hello@foodsync.my</a></div>
+  </div>
+  <div class="wrap small muted copy">© 2026 FoodSync Technologies Sdn. Bhd. · Built as an entrepreneurship (ENT) course project.</div>
+</footer>
+
+<script src="/js/landing.js"></script>
+</body>
+</html>

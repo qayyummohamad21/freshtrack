@@ -1,0 +1,15 @@
+{
+  "name": "freshtrack",
+  "version": "1.0.0",
+  "description": "FreshTrack — smart food inventory by FoodSync Technologies Sdn. Bhd.",
+  "main": "server.js",
+  "private": true,
+  "scripts": {
+    "start": "node --no-warnings server.js",
+    "dev": "node --no-warnings --watch server.js"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "license": "UNLICENSED"
+}
