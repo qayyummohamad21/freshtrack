@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>FreshTrack — Smart Food Inventory by FoodSync Technologies</title>
-  <meta name="description" content="FreshTrack ranks your groceries by expiry, tells you what to cook first, tracks calories and shows how much food you waste.">
+  <title>FreshTrack — Smart QR Food Containers by FoodSync Technologies</title>
+  <meta name="description" content="FreshTrack smart food containers each have their own QR code. Scan, add food, and the free FreshTrack app tells you what to eat first.">
   <link rel="icon" href="/logo.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -18,15 +18,15 @@
   <div class="wrap nav-inner">
     <a href="/" class="logo"><img src="/logo.svg" alt=""><span>Fresh<b>Track</b></span></a>
     <nav class="nav-links" id="navLinks">
+      <a href="#containers">Smart containers</a>
       <a href="#priority">Priority system</a>
       <a href="#features">Features</a>
-      <a href="#how">How it works</a>
-      <a href="#pricing">Pricing</a>
+      <a href="#pricing">Shop</a>
       <a href="#about">About us</a>
     </nav>
     <div class="nav-cta" id="navCta">
       <a href="/app#/login" class="btn btn-ghost btn-sm">Log in</a>
-      <a href="/app#/register" class="btn btn-primary btn-sm">Start free</a>
+      <a href="#pricing" class="btn btn-primary btn-sm">Shop containers</a>
     </div>
     <button class="icon-btn nav-toggle" id="navToggle" aria-label="Open menu">☰</button>
   </div>
@@ -37,14 +37,14 @@
   <section class="hero">
     <div class="wrap hero-grid">
       <div>
-        <span class="eyebrow">🇲🇾 Smart food inventory for Malaysian homes</span>
+        <span class="eyebrow">🇲🇾 Smart QR food containers for Malaysian homes</span>
         <h1>Know what to eat <span class="hl">before</span> it goes to waste.</h1>
-        <p class="lead">FreshTrack keeps track of your groceries, ranks them by expiry date and tells you what to cook first. It also tracks your calories, protein and sugar, so cutting waste and eating well go together.</p>
+        <p class="lead">Every FreshTrack container has its own QR code. Put food in, scan it, and the free FreshTrack app remembers what's inside, ranks everything by expiry date and tells you what to cook first. It even tracks your calories, protein and sugar.</p>
         <div class="hero-cta">
-          <a href="/app#/register" class="btn btn-primary btn-lg">Start free — RM0</a>
+          <a href="#pricing" class="btn btn-primary btn-lg">Shop containers — from RM49</a>
           <button class="btn btn-ghost btn-lg" data-demo>▶ Try the live demo</button>
         </div>
-        <p class="small muted">No credit card needed · Free plan forever · Upgrade to Plus for RM5.90/month</p>
+        <p class="small muted">The FreshTrack app is free, with every feature included · Already have boxes? QR sticker packs from RM9.90</p>
       </div>
 
       <div class="hero-visual" aria-hidden="true">
@@ -54,10 +54,10 @@
             <span class="badge s-urgent">RM33.50 at risk</span>
           </div>
           <ol class="mock-list">
-            <li><span class="rank">1</span><span class="em">🥬</span><div><b>Spinach (Bayam)</b><small>Expires today</small></div><span class="badge s-today">Use today</span></li>
-            <li><span class="rank">2</span><span class="em">🍗</span><div><b>Chicken (Ayam)</b><small>1 day left</small></div><span class="badge s-urgent">Urgent</span></li>
+            <li><span class="rank">1</span><span class="em">🥬</span><div><b>Spinach (Bayam)</b><small>📦 Container B · expires today</small></div><span class="badge s-today">Use today</span></li>
+            <li><span class="rank">2</span><span class="em">🍗</span><div><b>Chicken (Ayam)</b><small>📦 Container A · 1 day left</small></div><span class="badge s-urgent">Urgent</span></li>
             <li><span class="rank">3</span><span class="em">🥛</span><div><b>Fresh milk</b><small>2 days left</small></div><span class="badge s-urgent">Urgent</span></li>
-            <li><span class="rank">4</span><span class="em">🧈</span><div><b>Tofu (Tauhu)</b><small>3 days left</small></div><span class="badge s-soon">Use soon</span></li>
+            <li><span class="rank">4</span><span class="em">🧈</span><div><b>Tofu (Tauhu)</b><small>📦 Container D · 3 days left</small></div><span class="badge s-soon">Use soon</span></li>
           </ol>
           <div class="mock-recipe">
             <span class="em big">🍳</span>
@@ -65,8 +65,30 @@
           </div>
         </div>
         <div class="float f1"><b>RM2.80</b><small>of food rescued tonight</small></div>
-        <div class="float f2">🔔 <span><b>Kangkung</b> expires tomorrow</span></div>
+        <div class="float f2">📷 <span>Scanned <b>Container C</b>: kangkung, 1 day left</span></div>
       </div>
+    </div>
+  </section>
+
+  <!-- SMART CONTAINERS -->
+  <section class="section" id="containers">
+    <div class="wrap">
+      <div class="center head">
+        <span class="eyebrow">How the smart container works</span>
+        <h2>One container, one QR code, one food</h2>
+        <p class="lead">Each FreshTrack container has its own unique QR code. Container A has its own code, and Container B has a different one, so FreshTrack always knows exactly which box holds what.</p>
+      </div>
+      <div class="boxes-demo" aria-hidden="true">
+        <div class="tub"><div class="lid"><div class="qr" data-qr="FT-DEMOA"></div></div><div class="tub-body"><b>Container A</b><span>🍗 Chicken · 1 day left</span></div></div>
+        <div class="tub"><div class="lid"><div class="qr" data-qr="FT-DEMOB"></div></div><div class="tub-body"><b>Container B</b><span>🥬 Bayam · use today</span></div></div>
+        <div class="tub empty"><div class="lid"><div class="qr" data-qr="FT-DEMOE"></div></div><div class="tub-body"><b>Container E</b><span>Empty · ready to fill</span></div></div>
+      </div>
+      <ol class="steps4">
+        <li><span>1</span><b>Each container has a QR code</b><p>Every container (and every QR sticker) has its own unique code printed on the lid.</p></li>
+        <li><span>2</span><b>Scan the QR code</b><p>Open the FreshTrack app and tap <em>Scan QR</em>, or just point your phone camera at the lid.</p></li>
+        <li><span>3</span><b>The app identifies the container</b><p>FreshTrack finds the container in its database and shows what's inside and when it expires.</p></li>
+        <li><span>4</span><b>Add food to the container</b><p>Enter the food name, quantity, expiry date and storage location. FreshTrack fills most of it in for you.</p></li>
+      </ol>
     </div>
   </section>
 
@@ -127,15 +149,16 @@
         <h2>Everything your kitchen needs in one place</h2>
       </div>
       <div class="features">
-        <div class="feat"><span>📦</span><h3>Food inventory</h3><p>Add groceries in seconds. FreshTrack knows 45 common Malaysian groceries and fills in the expiry date, unit and price.</p></div>
+        <div class="feat"><span>📷</span><h3>Smart QR containers</h3><p>Scan any container to see what's inside, add food in seconds, and print new QR labels from the app.</p></div>
+        <div class="feat"><span>📦</span><h3>Food inventory</h3><p>Add groceries in seconds. FreshTrack knows 44 common Malaysian groceries and fills in the expiry date, unit and price.</p></div>
         <div class="feat"><span>🔔</span><h3>Expiry reminders</h3><p>In-app and browser alerts before food expires. You choose how many days ahead.</p></div>
         <div class="feat"><span>🍳</span><h3>Smart recipes</h3><p>24 local and healthy recipes ranked by how many expiring items they use up.</p></div>
         <div class="feat"><span>🥗</span><h3>Calorie &amp; macro tracking</h3><p>Log meals and track calories, protein, carbs, fat and sugar against your daily targets.</p></div>
         <div class="feat"><span>🎯</span><h3>"What should I eat?"</h3><p>Suggests meals that fit your remaining calories and protein, using food you already have.</p></div>
-        <div class="feat"><span>🍱</span><h3>Meal prep planner <em class="badge badge-plus">Plus</em></h3><p>Plans a full week of meals around your inventory and goals. One click adds missing ingredients to your shopping list.</p></div>
+        <div class="feat"><span>🍱</span><h3>Meal prep planner</h3><p>Plans a full week of meals around your inventory and goals. One click adds missing ingredients to your shopping list.</p></div>
         <div class="feat"><span>🛒</span><h3>Smart shopping list</h3><p>Warns you when you already have something at home and suggests what to restock or buy less of.</p></div>
         <div class="feat"><span>📊</span><h3>Food waste analytics</h3><p>See your waste rate, the money you've wasted and saved, your most-wasted foods and your weekly trend.</p></div>
-        <div class="feat"><span>👨‍👩‍👧</span><h3>Household sharing <em class="badge badge-plus">Plus</em></h3><p>Share one inventory with your family or housemates. One Plus subscription covers everyone.</p></div>
+        <div class="feat"><span>👨‍👩‍👧</span><h3>Household sharing</h3><p>Share one inventory, shopping list and set of containers with your family or housemates.</p></div>
       </div>
     </div>
   </section>
@@ -145,15 +168,16 @@
     <div class="wrap">
       <div class="center head">
         <span class="eyebrow">How it works</span>
-        <h2>From grocery bag to empty fridge in 7 steps</h2>
+        <h2>From grocery bag to empty fridge in 8 steps</h2>
       </div>
       <ol class="flow">
-        <li><b>Register / Log in</b><span>Create a free account in 30 seconds.</span></li>
-        <li><b>Home dashboard</b><span>See your priority list, alerts and today's nutrition at a glance.</span></li>
-        <li><b>Add food items</b><span>Pick from the catalogue. The expiry date and price fill in automatically.</span></li>
-        <li><b>Monitor expiry dates</b><span>Items are ranked by expiry and colour-coded by urgency.</span></li>
-        <li><b>Receive notifications</b><span>Get reminded before food goes bad, not after.</span></li>
-        <li><b>Use recipes / update inventory</b><span>Cook a suggested recipe and the ingredients are deducted automatically.</span></li>
+        <li><b>Register / Log in</b><span>Create a free FreshTrack account in 30 seconds.</span></li>
+        <li><b>Home dashboard</b><span>See your priority list, containers, alerts and today's nutrition at a glance.</span></li>
+        <li><b>Scan a container's QR code</b><span>Open the app and tap Scan QR, or use your phone camera.</span></li>
+        <li><b>App identifies the container</b><span>FreshTrack finds the container and shows its details and contents.</span></li>
+        <li><b>Add food into the container</b><span>Food name, quantity, expiry date and storage location. One food per container.</span></li>
+        <li><b>Monitor expiry and get notifications</b><span>Food is ranked by expiry, and you're reminded before it goes bad.</span></li>
+        <li><b>Use recipes / update inventory</b><span>Cook a suggested recipe; the container empties automatically.</span></li>
         <li><b>View food waste analytics</b><span>Track your progress and shop smarter next time.</span></li>
       </ol>
     </div>
@@ -163,42 +187,19 @@
   <section class="section" id="pricing">
     <div class="wrap">
       <div class="center head">
-        <span class="eyebrow">Pricing</span>
-        <h2>Start free. Upgrade when you're ready.</h2>
-        <p class="lead">A freemium model: the core features are free for everyone. Plus is for power users and families.</p>
+        <span class="eyebrow">Shop</span>
+        <h2>The app is free. Choose your containers.</h2>
+        <p class="lead">FreshTrack makes money from smart containers, not subscriptions. Every set works with the free FreshTrack app, with every feature included.</p>
       </div>
-      <div class="plans">
-        <div class="plan">
-          <span class="badge badge-free">Free</span>
-          <h3>FreshTrack Basic</h3>
-          <div class="price">RM0<small>/forever</small></div>
-          <ul>
-            <li>Food inventory (up to 25 items)</li>
-            <li>Priority ranking &amp; expiry reminders</li>
-            <li>Basic shopping list</li>
-            <li>Top 3 recipe suggestions</li>
-            <li>Calorie tracking</li>
-            <li>30-day waste summary</li>
-          </ul>
-          <a href="/app#/register" class="btn btn-ghost btn-block">Start free</a>
-        </div>
-        <div class="plan featured">
-          <span class="ribbon">Most popular</span>
-          <span class="badge badge-plus">Premium</span>
-          <h3>FreshTrack Plus</h3>
-          <div class="price">RM5.90<small>/month</small></div>
-          <ul>
-            <li><b>Unlimited</b> inventory</li>
-            <li><b>Advanced analytics</b>: trends, categories, insights</li>
-            <li><b>Personalised recipes</b>: full library and diet filters</li>
-            <li>Full macro targets and a weekly meal prep planner</li>
-            <li><b>Household sharing</b>: one plan for the whole family</li>
-            <li><b>Advanced shopping recommendations</b></li>
-          </ul>
-          <a href="/app#/register?plan=plus" class="btn btn-plus btn-block">Get Plus</a>
-        </div>
+      <div class="shop">
+        <div class="item"><div class="pe">🥡</div><span class="badge badge-free">For students</span><h3>Starter Set</h3><p>2 × 500 ml and 2 × 1.0 L QR containers</p><div class="pp">RM49</div></div>
+        <div class="item featured"><span class="ribbon">Most popular</span><div class="pe">👨‍👩‍👧</div><span class="badge badge-free">For families</span><h3>Family Set</h3><p>2 × 500 ml, 4 × 1.0 L and 2 × 1.5 L QR containers</p><div class="pp">RM89</div></div>
+        <div class="item"><div class="pe">🍱</div><span class="badge badge-free">Weekly prep</span><h3>Meal Prep Set</h3><p>10 × 750 ml QR containers for a week of lunches</p><div class="pp">RM99</div></div>
+        <div class="item"><div class="pe">📦</div><span class="badge badge-free">Add-on</span><h3>Single Container</h3><p>1 × 1.0 L QR container</p><div class="pp">RM12.90</div></div>
+        <div class="item"><div class="pe">🏷️</div><span class="badge badge-free">Use your own boxes</span><h3>QR Sticker Pack</h3><p>10 waterproof QR stickers for containers you already own</p><div class="pp">RM9.90</div></div>
       </div>
-      <p class="center small muted">About the cost of one teh tarik a week. Cancel anytime.</p>
+      <div class="center" style="margin-top:1.5rem"><a href="/app#/shop" class="btn btn-primary btn-lg">Order in the app</a></div>
+      <p class="center small muted">Free FreshTrack app included with every set: inventory, reminders, recipes, nutrition, meal prep, analytics and household sharing.</p>
     </div>
   </section>
 
@@ -209,7 +210,7 @@
         <span class="eyebrow">About us</span>
         <h2>FoodSync Technologies Sdn. Bhd.</h2>
         <p>We are a Malaysian food-tech startup. We build simple tools that help households waste less food, save money and eat healthier.</p>
-        <p>FreshTrack is our first product. It is a smart food inventory that turns the groceries you already have into a clear plan for what to eat next.</p>
+        <p>FreshTrack is our first product: smart food containers with unique QR codes, paired with a free app that turns the food you already have into a clear plan for what to eat next.</p>
       </div>
       <div class="mv">
         <div class="card"><h3>🎯 Mission</h3><p>To help every Malaysian household use the food they buy, through simple, data-driven planning.</p></div>
@@ -223,11 +224,12 @@
   <section class="section" id="faq">
     <div class="wrap narrow">
       <div class="center head"><span class="eyebrow">FAQ</span><h2>Questions? We've got answers.</h2></div>
-      <details><summary>Do I have to type in every expiry date?</summary><p>No. Choose an item from the catalogue and FreshTrack fills in a typical shelf life. You can always change it to the date printed on the package.</p></details>
+      <details><summary>Do I need to buy containers to use FreshTrack?</summary><p>No. The app is free and you can add any food by hand. Containers make it faster: scan the lid and FreshTrack knows exactly which box you mean.</p></details>
+      <details><summary>Why only one food per container?</summary><p>So every scan gives an exact answer. When you use or throw away the food, the container shows as empty and is ready to fill again.</p></details>
+      <details><summary>What if a QR label gets damaged?</summary><p>The code is printed under every QR, so you can type it in instead. You can also reprint any container's label from the app.</p></details>
+      <details><summary>Can I use my own containers?</summary><p>Yes. A QR Sticker Pack (RM9.90 for 10) turns boxes you already own into smart containers.</p></details>
       <details><summary>How does FreshTrack decide what to prioritise?</summary><p>Items are ranked by days until expiry. When two items expire on the same day, the more expensive one comes first. Recipes score higher when they use more of your urgent ingredients.</p></details>
-      <details><summary>Is the calorie information accurate?</summary><p>Nutrition values are approximate averages per 100 g. They're good for everyday tracking, but they are not medical advice.</p></details>
-      <details><summary>Can my family share one inventory?</summary><p>Yes, with FreshTrack Plus. Share your invite code and everyone in your home sees and updates the same inventory and shopping list.</p></details>
-      <details><summary>Can I cancel Plus anytime?</summary><p>Yes. You go back to the Free plan and keep all your data.</p></details>
+      <details><summary>Can my family share containers?</summary><p>Yes. Invite your family to your household and everyone can scan and fill the same containers.</p></details>
     </div>
   </section>
 
@@ -236,7 +238,7 @@
     <div class="wrap center">
       <h2>Your fridge has a story. Let FreshTrack write a better ending.</h2>
       <div class="hero-cta center-x">
-        <a href="/app#/register" class="btn btn-lg btn-white">Create free account</a>
+        <a href="#pricing" class="btn btn-lg btn-white">Shop containers</a>
         <button class="btn btn-lg btn-outline-white" data-demo>Try the demo</button>
       </div>
     </div>
@@ -249,12 +251,13 @@
       <a href="/" class="logo"><img src="/logo.svg" alt=""><span>Fresh<b>Track</b></span></a>
       <p class="small muted">Smart food inventory, healthier meals, less waste.</p>
     </div>
-    <div class="small"><b>Product</b><a href="#features">Features</a><a href="#pricing">Pricing</a><a href="/app">Open app</a></div>
+    <div class="small"><b>Product</b><a href="#containers">Smart containers</a><a href="#pricing">Shop</a><a href="/app">Open app</a><a href="/samples.html">Sample QR stickers</a></div>
     <div class="small"><b>Company</b><a href="#about">About FoodSync</a><a href="mailto:hello@foodsync.my">hello@foodsync.my</a></div>
   </div>
   <div class="wrap small muted copy">© 2026 FoodSync Technologies Sdn. Bhd. · Built as an entrepreneurship (ENT) course project.</div>
 </footer>
 
+<script src="/js/qr.js"></script>
 <script src="/js/landing.js"></script>
 </body>
 </html>

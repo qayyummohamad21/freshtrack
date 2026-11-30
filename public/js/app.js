@@ -12,7 +12,7 @@ const fmtDate = (s, opts = { day: 'numeric', month: 'short' }) => { const [y, m,
 const daysText = (d) => (d < 0 ? `Expired ${-d} day${d === -1 ? '' : 's'} ago` : d === 0 ? 'Expires today' : d === 1 ? 'Expires tomorrow' : `${d} days left`);
 const STATUS_LABEL = { expired: 'Expired', today: 'Use today', urgent: 'Urgent', soon: 'Use soon', fresh: 'Fresh' };
 const badge = (st) => `<span class="badge s-${st}">${STATUS_LABEL[st]}</span>`;
-const plusTag = '<span class="badge badge-plus">Plus</span>';
+const plusTag = ''; // FreshTrack is free: no premium badges
 
 const S = { me: null, catalog: null, unread: 0, items: [], inv: { q: '', status: 'all', cat: 'all' }, recipeDiet: 'any', nutDate: null, planStart: null };
 
@@ -31,7 +31,6 @@ async function api(method, path, body) {
     if (wasIn) { toast('Your session ended. Please log in again.'); go('/login'); }
     throw new ApiError('Please log in', 401, true);
   }
-  if (r.status === 402 && data.upgrade) { upgradeModal(data.error); throw new ApiError(data.error, 402, true); }
   if (!r.ok) throw new ApiError(data.error || 'Request failed', r.status);
   return data;
 }
@@ -61,45 +60,38 @@ function closeModal() { $('#modalRoot').innerHTML = ''; }
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
 document.addEventListener('mousedown', (e) => { if (e.target.matches('[data-overlay]')) closeModal(); });
 
-function upgradeModal(reason) {
-  openModal('✨ Unlock FreshTrack Plus', `
-    ${reason ? `<div class="banner violet">🔒 <span>${esc(reason)}</span></div>` : ''}
-    <p>Get the full FreshTrack experience for <b>RM5.90/month</b>:</p>
-    <ul class="steps">
-      <li><b>Unlimited inventory</b> (Free holds up to 25 items)</li>
-      <li><b>Advanced analytics</b>: weekly trends, categories and insights</li>
-      <li><b>Personalised recipes</b>: full library and diet filters</li>
-      <li><b>Full macro tracking and a weekly meal prep planner</b></li>
-      <li><b>Household sharing</b> for the whole family</li>
-      <li><b>Advanced shopping recommendations</b></li>
-    </ul>
-    <div class="modal-foot"><button class="btn btn-ghost" data-act="close-modal">Maybe later</button><button class="btn btn-plus" data-act="checkout">Upgrade — RM5.90/mo</button></div>`);
-}
-
 // ---------------- router ----------------
 const NAV = [
   { group: 'Kitchen' },
   { path: '/dashboard', label: 'Dashboard', ico: '🏠' },
+  { path: '/scan', label: 'Scan QR', ico: '📷' },
   { path: '/inventory', label: 'Inventory', ico: '📦' },
   { path: '/alerts', label: 'Alerts', ico: '🔔', badge: true },
   { path: '/recipes', label: 'Recipes', ico: '🍳' },
   { path: '/shopping', label: 'Shopping list', ico: '🛒' },
   { group: 'Health' },
   { path: '/nutrition', label: 'Nutrition', ico: '🥗' },
-  { path: '/mealprep', label: 'Meal prep', ico: '🍱', plus: true },
+  { path: '/mealprep', label: 'Meal prep', ico: '🍱' },
   { group: 'Insights' },
   { path: '/analytics', label: 'Waste analytics', ico: '📊' },
-  { path: '/household', label: 'Household', ico: '👨‍👩‍👧', plus: true },
+  { path: '/household', label: 'Household', ico: '👨‍👩‍👧' },
   { group: 'Account' },
-  { path: '/plans', label: 'Plans & billing', ico: '⭐' },
+  { path: '/shop', label: 'Shop containers', ico: '🛍️' },
   { path: '/settings', label: 'Settings', ico: '⚙️' },
 ];
 const PAGES = {
-  '/dashboard': ['Dashboard', pageDashboard], '/inventory': ['Inventory', pageInventory], '/alerts': ['Alerts', pageAlerts],
+  '/dashboard': ['Dashboard', pageDashboard], '/scan': ['Scan QR', pageScan],
+  '/inventory': ['Inventory', pageInventory], '/alerts': ['Alerts', pageAlerts],
   '/recipes': ['Recipes', pageRecipes], '/shopping': ['Shopping list', pageShopping], '/nutrition': ['Nutrition', pageNutrition],
   '/mealprep': ['Meal prep planner', pageMealPrep], '/analytics': ['Food waste analytics', pageAnalytics], '/household': ['Household', pageHousehold],
-  '/plans': ['Plans & billing', pagePlans], '/settings': ['Settings', pageSettings],
+  '/shop': ['Shop containers', pageShop], '/settings': ['Settings', pageSettings],
 };
+// Static pages + the container page (#/c/<code>), which a scanned QR opens
+function resolvePage(path) {
+  if (path.startsWith('/c/') && path.length > 3) { const code = decodeURIComponent(path.slice(3)); return ['Container', (el) => pageContainer(el, code)]; }
+  if (path === '/inventory/other') return ['Not in a container', pageOtherFood];
+  return PAGES[path];
+}
 
 function parseHash() {
   const raw = location.hash.replace(/^#/, '') || '/dashboard';
@@ -112,17 +104,23 @@ window.addEventListener('hashchange', render);
 async function render() {
   const { path, q } = parseHash();
   closeModal();
+  stopScan();
   if (path === '/login' || path === '/register') {
     if (S.me) return go('/dashboard');
     return renderAuth(path === '/register' ? 'register' : 'login', q);
   }
   if (!S.me) {
-    try { S.me = (await api('GET', '/api/me')).user; } catch { return go('/login'); }
+    try { S.me = (await api('GET', '/api/me')).user; } catch {
+      if (path.startsWith('/c/')) sessionStorage.setItem('ft_after', path); // come back to the scanned container after login
+      return go('/login');
+    }
   }
-  if (!PAGES[path]) return go('/dashboard');
+  if (path === '/containers') return go('/inventory'); // old link: containers now live in Inventory
+  const page = resolvePage(path);
+  if (!page) return go('/dashboard');
   if (!$('#shell')) renderShell();
   updateShell(path);
-  const [title, fn] = PAGES[path];
+  const [title, fn] = page;
   $('#pageTitle').textContent = title;
   document.title = `${title} · FreshTrack`;
   const view = $('#view');
@@ -131,7 +129,8 @@ async function render() {
   window.scrollTo(0, 0);
   await run(() => fn(view, q));
 }
-const refresh = () => { const { path, q } = parseHash(); const p = PAGES[path]; if (p) run(() => p[1]($('#view'), q)); refreshUnread(); };
+const refresh = () => { const { path, q } = parseHash(); const p = resolvePage(path); if (p) run(() => p[1]($('#view'), q)); refreshUnread(); };
+const afterLogin = () => { const next = sessionStorage.getItem('ft_after'); sessionStorage.removeItem('ft_after'); go(next || '/dashboard'); };
 
 // ---------------- auth ----------------
 function renderAuth(mode, q) {
@@ -174,6 +173,7 @@ function renderShell() {
       <header class="topbar">
         <button class="icon-btn menu-btn" data-act="toggle-nav" aria-label="Menu">☰</button>
         <h1 id="pageTitle"></h1>
+        <a class="btn btn-soft btn-sm add-btn" href="#/scan">📷 <span>Scan QR</span></a>
         <button class="btn btn-primary btn-sm add-btn" data-act="add-item">＋ <span>Add food</span></button>
         <a class="icon-btn bell" href="#/alerts" aria-label="Alerts">🔔<span class="dot" id="bellDot" hidden></span></a>
         <button class="avatar" id="avatar" data-act="toggle-menu" aria-label="Account menu"></button>
@@ -188,11 +188,9 @@ function renderShell() {
 function updateShell(path) {
   const u = S.me;
   $('#sideNav').innerHTML = NAV.map((n) => n.group ? `<div class="side-label">${n.group}</div>` :
-    `<a href="#${n.path}" class="${path === n.path ? 'active' : ''}"><span class="ico">${n.ico}</span>${n.label}
-      ${n.badge && S.unread ? `<span class="pill">${S.unread}</span>` : ''}${n.plus && u.plan !== 'plus' ? '<span class="pp">PLUS</span>' : ''}</a>`).join('');
-  $('#planCard').innerHTML = u.plan === 'plus'
-    ? `<div class="plan-card is-plus"><span class="badge badge-plus">✨ Plus</span><p>${u.planSource === 'household' ? 'Included in your household plan.' : 'All premium features are unlocked.'}</p><a href="#/plans" class="small">Manage plan →</a></div>`
-    : `<div class="plan-card"><span class="badge badge-free">Free plan</span><p>Unlock unlimited items, meal prep, analytics and household sharing.</p><button class="btn btn-plus btn-sm btn-block" data-act="checkout">Upgrade · RM5.90/mo</button></div>`;
+    `<a href="#${n.path}" class="${path === n.path || (n.path === '/inventory' && (path.startsWith('/c/') || path.startsWith('/inventory/'))) ? 'active' : ''}"><span class="ico">${n.ico}</span>${n.label}
+      ${n.badge && S.unread ? `<span class="pill">${S.unread}</span>` : ''}</a>`).join('');
+  $('#planCard').innerHTML = `<div class="plan-card"><span class="badge badge-free">📦 Smart containers</span><p>Every container has its own QR code. Scan it to see and track what's inside.</p><a class="btn btn-primary btn-sm btn-block" href="#/shop">Shop container sets</a></div>`;
   $('#avatar').textContent = u.name.trim()[0].toUpperCase();
   const dot = $('#bellDot');
   dot.hidden = !S.unread;
@@ -228,7 +226,7 @@ function itemRow(it, { compact = false } = {}) {
     <span class="rank" title="Priority #${it.rank}">${it.rank}</span>
     <span class="emo">${it.emoji}</span>
     <div style="min-width:0"><div class="nm">${esc(it.name)}</div>
-      <div class="meta">${daysText(it.daysLeft)} · ${esc(+it.qty)} ${esc(it.unit)}${compact ? '' : ` · ${esc(it.storage)} · ${RM(it.price)}`}</div></div>
+      <div class="meta">${daysText(it.daysLeft)} · ${esc(+it.qty)} ${esc(it.unit)}${compact ? '' : ` · ${esc(it.storage)} · ${RM(it.price)}`}${it.container_name ? ` · <a class="ctag" href="#/c/${encodeURIComponent(it.container_code)}">📦 ${esc(it.container_name)}</a>` : ''}</div></div>
     ${compact ? `<div class="acts">${badge(it.status)}<button class="btn btn-soft btn-sm" data-act="use" data-id="${it.id}" title="Mark as used">✓ Use</button></div>`
       : `${badge(it.status)}<div class="acts">
         <button class="btn btn-soft btn-sm" data-act="use" data-id="${it.id}">✓ Use</button>
@@ -321,7 +319,7 @@ function barChart(data, series, { height = 220, goal = null } = {}) {
 
 // ---------------- pages ----------------
 async function pageDashboard(el) {
-  const d = await api('GET', '/api/dashboard');
+  const [d, box] = await Promise.all([api('GET', '/api/dashboard'), api('GET', '/api/containers')]);
   const u = S.me;
   const hr = new Date().getHours();
   const hi = hr < 12 ? 'Selamat pagi' : hr < 19 ? 'Selamat petang' : 'Selamat malam';
@@ -332,11 +330,14 @@ async function pageDashboard(el) {
       <h2>${hi}, ${esc(u.name.split(' ')[0])} 👋</h2></div>
       ${d.stats.useNow + d.stats.expired ? `<p class="muted" style="margin:0">You have <b style="color:var(--orange-600)">${d.stats.useNow + d.stats.expired} item(s)</b> that need attention today.</p>` : '<p class="muted" style="margin:0">Nothing urgent today. Nice work! 🌱</p>'}</div>
     <div class="grid g-4" style="margin-bottom:1.1rem">
-      <div class="card stat"><span class="label">📦 Items tracked</span><span class="value">${d.stats.total}</span><span class="small muted">${u.limits.items ? `of ${u.limits.items} on the Free plan` : 'Unlimited with Plus'}</span></div>
+      <div class="card stat"><span class="label">📦 Items tracked</span><span class="value">${d.stats.total}</span><span class="small muted">${box.stats.inUse} in QR containers</span></div>
       <div class="card stat orange"><span class="label">🔥 Use within 2 days</span><span class="value">${d.stats.useNow}</span><span class="small muted">${d.stats.soon} more expire this week</span></div>
       <div class="card stat red"><span class="label">⚠️ Expired</span><span class="value">${d.stats.expired}</span><span class="small muted">Check and update them</span></div>
       <div class="card stat"><span class="label">💸 Value at risk</span><span class="value">${RM(d.stats.valueAtRisk)}</span><span class="small muted">Food expiring soon</span></div>
     </div>
+    <div class="card container-strip"><span class="strip-emoji">📦</span><div style="flex:1;min-width:200px"><b>Smart containers: ${box.stats.inUse} of ${box.stats.total} in use</b>
+      <div class="small muted">${box.stats.total ? `${box.stats.empty} empty and ready to fill. Scan a container to add or check food.` : 'Scan the QR on a FreshTrack container to activate it.'}</div></div>
+      <a class="btn btn-primary btn-sm" href="#/scan">📷 Scan QR</a><a class="btn btn-ghost btn-sm" href="#/inventory">Open inventory</a></div>
     <div class="grid g-main">
       <div class="stack">
         <div class="card"><div class="card-head"><h2>🔥 Use these first</h2><a href="#/inventory" class="small">Full inventory →</a></div>
@@ -364,42 +365,117 @@ async function pageDashboard(el) {
   updateShell('/dashboard');
 }
 
-// ----- inventory -----
+// ----- inventory: organised by QR container -----
+// Every container is a card (most urgent food first). Click a card to see or add the food inside.
+// Food that is not in a container lives in one extra card: "Not in a container".
 async function pageInventory(el) {
-  const d = await api('GET', '/api/items');
-  S.items = d.items;
-  const cats = await catalog();
+  const [box, inv] = await Promise.all([api('GET', '/api/containers'), api('GET', '/api/items')]);
+  S.items = inv.items;
+  S.boxes = box.containers;
+  const other = inv.items.filter((i) => !i.container_id); // already ranked by priority
+  const attention = (st) => ['expired', 'today', 'urgent'].includes(st);
   el.innerHTML = `
-    ${d.limit ? `<div class="card" style="margin-bottom:1rem;padding:1rem 1.2rem"><div style="display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap">
-      <div style="flex:1;min-width:200px"><div class="small" style="display:flex;justify-content:space-between"><span>Free plan storage</span><b>${d.items.length} / ${d.limit} items</b></div>
-      <div class="meter ${d.items.length >= d.limit ? 'over' : d.items.length > d.limit * 0.8 ? 'warn' : ''}" style="margin-top:.35rem"><i style="width:${(d.items.length / d.limit) * 100}%"></i></div></div>
-      <button class="btn btn-plus btn-sm" data-act="checkout">Go unlimited with Plus</button></div></div>` : ''}
+    <div class="grid g-4" style="margin-bottom:1.1rem">
+      <div class="card stat"><span class="label">📦 Containers</span><span class="value">${box.stats.total}</span><span class="small muted">${box.stats.inUse} in use · ${box.stats.empty} empty</span></div>
+      <div class="card stat orange"><span class="label">🔥 Use within 2 days</span><span class="value">${inv.items.filter((i) => ['today', 'urgent'].includes(i.status)).length}</span><span class="small muted">in containers and outside</span></div>
+      <div class="card stat red"><span class="label">⚠️ Expired</span><span class="value">${inv.items.filter((i) => i.status === 'expired').length}</span><span class="small muted">check and update them</span></div>
+      <div class="card stat"><span class="label">🧺 Not in a container</span><span class="value">${other.length}</span><span class="small muted">eggs, rice, bottles…</span></div>
+    </div>
     <div class="toolbar">
-      <input class="input" placeholder="🔍 Search food…" data-inv="q" value="${esc(S.inv.q)}" style="flex:1;min-width:180px">
-      <select class="input" data-inv="cat"><option value="all">All categories</option>${Object.entries(cats.categories).map(([k, c]) => `<option value="${k}" ${S.inv.cat === k ? 'selected' : ''}>${c.emoji} ${c.label}</option>`).join('')}</select>
+      <input class="input" placeholder="🔍 Search container or food…" data-inv="q" value="${esc(S.inv.q)}" style="flex:1;min-width:180px">
+      <a class="btn btn-soft" href="#/scan">📷 Scan QR</a>
       <button class="btn btn-primary" data-act="add-item">＋ Add food</button>
     </div>
-    <div class="chips" style="margin-bottom:1rem" id="invChips"></div>
-    <p class="small muted">Sorted by <b>priority</b>: soonest expiry first. When two items expire on the same day, the more valuable one comes first.</p>
-    <div class="items" id="invList"></div>`;
+    <div class="chips" style="margin-bottom:.8rem" id="invChips"></div>
+    <p class="small muted">Sorted by <b>priority</b>: the container with the food closest to expiring comes first. Tap a container to see what's inside or to add food.</p>
+    <div class="boxes" id="invList"></div>
+    <div class="toolbar" style="margin-top:1.2rem">
+      <button class="btn btn-ghost btn-sm" data-act="print-labels" data-ids="all">🖨 Print all QR labels</button>
+      <button class="btn btn-ghost btn-sm" data-act="add-stickers">＋ Add QR stickers</button>
+      <a class="btn btn-ghost btn-sm" href="#/shop">🛒 Get more containers</a>
+      <a class="btn btn-ghost btn-sm" href="/samples.html" target="_blank">Sample QR stickers for demos</a>
+    </div>`;
+  S.invOther = other;
+  S.invAttention = attention;
   renderInvList();
 }
+
 function renderInvList() {
-  const f = S.inv;
-  const counts = { all: S.items.length };
-  S.items.forEach((i) => (counts[i.status] = (counts[i.status] || 0) + 1));
-  $('#invChips').innerHTML = ['all', 'expired', 'today', 'urgent', 'soon', 'fresh'].map((s) =>
-    `<button class="chip ${f.status === s ? 'active' : ''}" data-act="inv-status" data-s="${s}">${s === 'all' ? 'All' : STATUS_LABEL[s]} <span class="muted">${counts[s] || 0}</span></button>`).join('');
-  const q = f.q.toLowerCase();
-  const list = S.items.filter((i) => (f.status === 'all' || i.status === f.status) && (f.cat === 'all' || i.category === f.cat) && (!q || i.name.toLowerCase().includes(q)));
-  $('#invList').innerHTML = list.length ? list.map((i) => itemRow(i)).join('')
-    : `<div class="card empty"><div class="big">🧺</div><p>${S.items.length ? 'No items match your filters.' : 'Your inventory is empty. Add your groceries to get started.'}</p>${S.items.length ? '' : '<button class="btn btn-primary" data-act="add-item">＋ Add your first item</button>'}</div>`;
+  const f = S.inv, q = f.q.toLowerCase().trim();
+  const other = S.invOther || [];
+  // build cards: one per container + the "not in a container" card
+  const cards = S.boxes.map((c) => ({ kind: 'box', c, it: c.item, status: c.item ? c.item.status : 'empty', days: c.item ? c.item.daysLeft : Infinity, price: c.item ? c.item.price : 0,
+    text: `${c.name} ${c.code} ${c.item ? c.item.name : ''}`.toLowerCase() }));
+  const top = other[0];
+  cards.push({ kind: 'other', items: other, status: top ? top.status : 'empty', days: top ? top.daysLeft : Infinity, price: top ? top.price : 0,
+    text: `not in a container other ${other.map((i) => i.name).join(' ')}`.toLowerCase() });
+  // priority: soonest expiry first, then more valuable; empty containers last
+  cards.sort((a, b) => a.days - b.days || b.price - a.price || (a.kind === 'other') - (b.kind === 'other'));
+  let rank = 0;
+  cards.forEach((k) => { if (k.days !== Infinity) k.rank = ++rank; });
+
+  const groups = { all: () => true, attention: (k) => ['expired', 'today', 'urgent'].includes(k.status), soon: (k) => k.status === 'soon', fresh: (k) => k.status === 'fresh', empty: (k) => k.kind === 'box' && !k.it };
+  const labels = { all: 'All', attention: '🔥 Needs attention', soon: 'Use soon', fresh: 'Fresh', empty: 'Empty containers' };
+  $('#invChips').innerHTML = Object.keys(groups).map((g) => `<button class="chip ${f.status === g ? 'active' : ''}" data-act="inv-status" data-s="${g}">${labels[g]} <span class="muted">${cards.filter(groups[g] || groups.all).length}</span></button>`).join('');
+  const list = cards.filter((k) => (groups[f.status] || groups.all)(k) && (!q || k.text.includes(q)));
+
+  $('#invList').innerHTML = list.length ? list.map((k) => {
+    if (k.kind === 'other') {
+      const items = k.items;
+      return `<a class="box other st-${k.status}" href="#/inventory/other">
+        <div class="box-top"><b>${k.rank ? `<span class="rank-chip">#${k.rank}</span> ` : ''}🧺 Not in a container</b></div>
+        ${items.length ? `<div class="box-food"><span class="emo">${items[0].emoji}</span><div><div class="nm">${esc(items[0].name)}</div><div class="small muted">${daysText(items[0].daysLeft)}</div></div></div>${badge(items[0].status)}
+          <div class="small muted">${items.slice(1, 4).map((i) => esc(i.name.split(' (')[0])).join(' · ')}${items.length > 4 ? ` · +${items.length - 4} more` : ''}</div>`
+          : '<div class="box-food empty-box"><span class="emo">＋</span><div class="small muted">Eggs, rice, bottles and other food without a QR container</div></div>'}
+        <div class="box-foot small muted">${items.length} item${items.length === 1 ? '' : 's'} · tap to see all and add food</div></a>`;
+    }
+    const c = k.c;
+    return `<a class="box st-${k.status}" href="#/c/${encodeURIComponent(c.code)}">
+      <div class="box-top"><b>${k.rank ? `<span class="rank-chip">#${k.rank}</span> ` : ''}${esc(c.name)}</b><span class="small muted">${esc(c.size)}</span></div>
+      ${c.item ? `<div class="box-food"><span class="emo">${c.item.emoji}</span><div><div class="nm">${esc(c.item.name)}</div><div class="small muted">${daysText(c.item.daysLeft)} · ${esc(+c.item.qty)} ${esc(c.item.unit)}</div></div></div>${badge(c.item.status)}`
+        : '<div class="box-food empty-box"><span class="emo">＋</span><div class="small muted">Empty — tap to add food</div></div>'}
+      <div class="box-foot small muted">${LOC_ICON[c.location] || ''} ${esc(c.location)} · ${esc(c.code)}</div></a>`;
+  }).join('') : `<div class="card empty" style="grid-column:1/-1"><div class="big">🔍</div><p>Nothing matches your search or filter.</p></div>`;
+  if (!S.boxes.length) {
+    $('#invList').insertAdjacentHTML('afterbegin', `<div class="card empty" style="grid-column:1/-1"><div class="big">📦</div><p>You have no QR containers yet. Scan the QR on a new FreshTrack container to activate it, or get a set from the shop.</p>
+      <div style="display:flex;gap:.5rem;justify-content:center"><a class="btn btn-primary" href="#/scan">📷 Scan QR</a><a class="btn btn-soft" href="#/shop">🛒 Shop containers</a></div></div>`);
+  }
 }
+
+// Food that is not inside a QR container
+async function pageOtherFood(el) {
+  const d = await api('GET', '/api/items');
+  S.items = d.items;
+  const other = d.items.filter((i) => !i.container_id);
+  el.innerHTML = `
+    <div class="toolbar"><a class="btn btn-ghost btn-sm" href="#/inventory">← Inventory</a><span style="flex:1"></span>
+      <button class="btn btn-primary" data-act="add-other">＋ Add food (not in a container)</button></div>
+    <p class="muted">Food you keep outside the QR containers, such as eggs in the tray, rice in its bag or milk in its bottle. It still gets reminders, recipe suggestions and waste tracking. To move something into a container, tap ✎ and choose a container.</p>
+    <div class="items">${other.length ? other.map((i) => itemRow(i)).join('')
+      : '<div class="card empty"><div class="big">🧺</div><p>Nothing here. Everything is in a container!</p></div>'}</div>`;
+}
+
+// "+ Add food": first choose where the food is going
+async function addFoodPicker() {
+  const { containers } = await api('GET', '/api/containers');
+  const empty = containers.filter((c) => !c.item);
+  const full = containers.filter((c) => c.item);
+  openModal('Where is this food going?', `
+    <p class="small muted">One food per container. Pick an empty container, or keep the food outside a container.</p>
+    ${empty.length ? `<div class="pick-grid">${empty.map((c) => `<button class="pick" data-act="pick-box" data-code="${esc(c.code)}"><span class="pe">📦</span><b>${esc(c.name)}</b><span class="small muted">${esc(c.size)} · ${LOC_ICON[c.location] || ''} ${esc(c.location)}</span></button>`).join('')}</div>`
+      : `<div class="banner">📦 <span>All your containers are full. Use or empty one first, add QR stickers, or keep this food outside a container.</span></div>`}
+    <button class="pick wide" data-act="add-other"><span class="pe">🧺</span><div style="text-align:left"><b>Not in a container</b><div class="small muted">Eggs in the tray, rice in its bag, milk bottle…</div></div></button>
+    ${full.length ? `<details style="margin-top:1rem;padding:.6rem .9rem"><summary class="small">Full containers (${full.length})</summary>
+      ${full.map((c) => `<div class="log"><span>📦</span><span class="n">${esc(c.name)}</span><span class="k">holds ${esc(c.item.name)}</span></div>`).join('')}</details>` : ''}
+    ${!containers.length ? '<p class="small muted" style="margin-top:1rem">No containers yet? <a href="#/scan">Scan a new container</a> or <a href="#/shop">get a set</a>.</p>' : ''}`);
+}
+
 document.addEventListener('input', (e) => {
   const k = e.target.dataset.inv;
   if (k) { S.inv[k] = e.target.value; renderInvList(); }
-  if (e.target.name === 'name' && e.target.form?.dataset.form === 'item') autofillItem(e.target.form);
-  if (e.target.name === 'purchaseDate' && e.target.form?.dataset.form === 'item') autofillItem(e.target.form, true);
+  const fk = e.target.form?.dataset.form;
+  if (e.target.name === 'name' && (fk === 'item' || fk === 'container-item')) autofillItem(e.target.form);
+  if (e.target.name === 'purchaseDate' && fk === 'item') autofillItem(e.target.form, true);
 });
 
 async function catalog() {
@@ -407,12 +483,13 @@ async function catalog() {
   return S.catalog;
 }
 
-async function itemModal(item) {
+async function itemModal(item, opts = {}) {
   const c = await catalog();
+  const boxes = (await api('GET', '/api/containers')).containers.filter((b) => !b.item || (item && b.id === item.container_id));
   const t = todayStr();
   const v = item || { name: '', qty: 1, unit: 'pcs', category: 'veg', storage: 'fridge', purchase_date: t, expiry_date: addDays(t, 7), price: '' };
   const quick = ['chicken', 'eggs', 'milk', 'spinach', 'tomato', 'banana', 'tofu', 'bread', 'fish', 'rice'];
-  openModal(item ? 'Edit food item' : 'Add food item', `
+  openModal(item ? 'Edit food item' : opts.noContainer ? 'Add food (not in a container)' : 'Add food item', `
     ${item ? '' : `<p class="small muted" style="margin-bottom:.5rem">Quick add — we fill in the expiry, unit and price for you:</p>
       <div class="quick">${quick.map((k) => { const x = c.items.find((i) => i.key === k); return `<button type="button" class="chip" data-act="quick-pick" data-k="${k}">${c.categories[x.category].emoji} ${esc(x.name.split(' (')[0])}</button>`; }).join('')}</div>`}
     <form data-form="item" data-id="${item ? item.id : ''}">
@@ -426,6 +503,7 @@ async function itemModal(item) {
       <div class="row">
         <div class="field"><label>Category</label><select class="input" name="category">${Object.entries(c.categories).map(([k, x]) => `<option value="${k}" ${v.category === k ? 'selected' : ''}>${x.emoji} ${x.label}</option>`).join('')}</select></div>
         <div class="field"><label>Storage</label><select class="input" name="storage">${['fridge', 'freezer', 'pantry', 'counter'].map((s) => `<option ${v.storage === s ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
+        <div class="field" ${opts.noContainer ? 'hidden' : ''}><label>QR container</label><select class="input" name="containerId"><option value="">No container</option>${boxes.map((b) => `<option value="${b.id}" ${item && item.container_id === b.id ? 'selected' : ''}>📦 ${esc(b.name)} (${esc(b.size)})</option>`).join('')}</select></div>
       </div>
       <div class="row">
         <div class="field"><label>Purchase date</label><input class="input" type="date" name="purchaseDate" value="${v.purchase_date}" max="${t}"></div>
@@ -444,7 +522,7 @@ function autofillItem(form, dateOnly = false) {
   form.expiryDate.value = addDays(base, m.shelfDays);
   if (dateOnly) return;
   form.unit.value = m.unit;
-  form.category.value = m.category;
+  if (form.category) form.category.value = m.category;
   form.price.value = (m.price * (Number(form.qty.value) || 1)).toFixed(2);
   if (m.unit === 'pcs' && Number(form.qty.value) === 1 && m.key === 'eggs') form.qty.value = 10;
   $('#autoHint').innerHTML = `✨ Auto-filled: usually keeps <b>${m.shelfDays} days</b>. About ${RM(m.price)} per ${esc(m.unit)}.`;
@@ -492,7 +570,7 @@ async function pageAlerts(el) {
 // ----- recipes -----
 const DIETS = [['any', 'All'], ['vegetarian', '🥦 Vegetarian'], ['high_protein', '💪 High protein'], ['low_sugar', '🍬 Low sugar'], ['low_cal', '🔥 Low calorie'], ['quick', '⚡ Quick'], ['meal_prep', '🍱 Meal prep']];
 async function pageRecipes(el) {
-  const isPlus = S.me.plan === 'plus';
+  const isPlus = true;
   if (!isPlus) S.recipeDiet = 'any';
   const d = await api('GET', '/api/recipes' + (S.recipeDiet !== 'any' ? `?diet=${S.recipeDiet}` : ''));
   el.innerHTML = `
@@ -629,7 +707,7 @@ async function logFoodModal() {
 
 // ----- meal prep -----
 async function pageMealPrep(el) {
-  if (S.me.plan !== 'plus') {
+  if (false) {
     el.innerHTML = plusHero('🍱 Weekly meal prep planner', ['Plans 7 days of meals around your expiring food', 'Matches your calorie target and diet preference', 'Shows the ingredients you still need to buy', 'Cook straight from the plan and your inventory updates']);
     return;
   }
@@ -727,7 +805,7 @@ async function pageAnalytics(el) {
 async function pageHousehold(el) {
   const d = await api('GET', '/api/household');
   const join = `<div class="card"><div class="card-head"><h2>🔑 Join a household</h2></div>
-    <p class="small muted">Got an invite code from a family member on Plus? Join their household to share one inventory and shopping list. You'll get Plus features too.</p>
+    <p class="small muted">Got an invite code from a family member? Join their household to share one inventory, shopping list and set of QR containers.</p>
     <form data-form="join" style="display:flex;gap:.5rem"><input class="input" name="code" placeholder="FT-XXXXXX" required maxlength="20" style="text-transform:uppercase"><button class="btn btn-primary">Join</button></form></div>`;
   const members = `<div class="card"><div class="card-head"><h2>👨‍👩‍👧 ${esc(d.household.name)}</h2>${d.isOwner ? '<button class="btn btn-ghost btn-sm" data-act="rename-house">Rename</button>' : ''}</div>
     ${d.members.map((m) => `<div class="member"><span class="avatar">${esc(m.name[0].toUpperCase())}</span><div class="n"><b>${esc(m.name)}</b>${m.isYou ? ' <span class="muted small">(you)</span>' : ''}<div class="small muted">${esc(m.email)}</div></div>
@@ -739,52 +817,185 @@ async function pageHousehold(el) {
   }
   el.innerHTML = `<div class="grid g-2"><div class="stack">
     ${d.isOwner ? `<div class="card"><div class="card-head"><h2>📨 Invite members</h2>${plusTag}</div>
-      <p class="small muted">Share this code with family or housemates. They enter it on their Household page after signing up (free accounts are fine).</p>
+      <p class="small muted">Share this code with family or housemates. They enter it on their Household page after signing up, then everyone can scan and fill the same containers.</p>
       <div style="display:flex;gap:.6rem;align-items:center;flex-wrap:wrap"><span class="code">${esc(d.household.inviteCode)}</span><button class="btn btn-soft btn-sm" data-act="copy-code" data-code="${esc(d.household.inviteCode)}">Copy</button></div></div>` : ''}
     ${members}</div><div class="stack">${join}</div></div>`;
 }
 
-// ----- plans -----
-async function pagePlans(el, q) {
-  const d = await api('GET', '/api/billing');
-  const isPlus = d.plan === 'plus';
-  const rows = [['Food inventory', 'Up to 25 items', 'Unlimited'], ['Priority ranking & expiry reminders', '✓', '✓'], ['Shopping list', 'Basic', 'Smart recommendations'],
-    ['Recipe suggestions', 'Top 3', 'Full library + diet filters'], ['Nutrition tracking', 'Calories', 'Calories + full macros'], ['Meal prep planner', '—', '✓'],
-    ['Food waste analytics', '30-day summary', 'Trends, categories, insights'], ['Household sharing', '—', '✓']];
-  el.innerHTML = `
-    <div class="plan-grid" style="margin-bottom:1.5rem">
-      <div class="plan-box"><span class="badge badge-free">Free</span><h3 style="margin-top:.6rem">FreshTrack Basic</h3><div class="price">RM0<small>/forever</small></div>
-        ${!isPlus ? '<button class="btn btn-ghost btn-block" disabled>Current plan</button>' : d.ownPlan === 'plus' ? '<button class="btn btn-ghost btn-block" data-act="cancel-plan">Downgrade to Free</button>' : ''}</div>
-      <div class="plan-box plus"><span class="badge badge-plus">Premium</span><h3 style="margin-top:.6rem">FreshTrack Plus</h3><div class="price">RM${d.price.toFixed(2)}<small>/month</small></div>
-        ${isPlus ? `<button class="btn btn-plus btn-block" disabled>✨ ${d.planSource === 'household' ? 'Included via your household' : 'Current plan'}</button>` : '<button class="btn btn-plus btn-block" data-act="checkout">Upgrade now</button>'}</div>
-    </div>
-    <div class="card" style="max-width:860px;margin-bottom:1.5rem"><table class="cmp"><tr><th>Feature</th><th>Free</th><th>Plus</th></tr>
-      ${rows.map(([f, a, b]) => `<tr><td>${f}</td><td>${a}</td><td><b>${b}</b></td></tr>`).join('')}</table></div>
-    <div class="card" style="max-width:860px"><div class="card-head"><h2>🧾 Billing history</h2><span class="small muted">Demo payments — no real charges</span></div>
-      ${d.payments.length ? `<table class="cmp"><tr><th>Date</th><th>Amount</th><th>Card</th><th>Status</th></tr>${d.payments.map((p) => `<tr><td>${esc(p.created_at.slice(0, 10))}</td><td>RM${p.amount.toFixed(2)}</td><td>•••• ${esc(p.card_last4)}</td><td><span class="badge s-fresh">Paid (demo)</span></td></tr>`).join('')}</table>`
-        : '<p class="muted">No payments yet.</p>'}</div>`;
-  if (q.get('checkout') && !isPlus) checkoutModal();
+// ----- smart QR containers -----
+const LOCATIONS = ['fridge', 'freezer', 'pantry', 'counter'];
+const LOC_ICON = { fridge: '🧊', freezer: '❄️', pantry: '🗄️', counter: '🍽️' };
+const SIZES = ['500 ml', '750 ml', '1.0 L', '1.5 L', '2.0 L', 'Own container'];
+const qrUrl = (code) => `${location.origin}/c/${code}`;
+const qrSvg = (code, size = 120) => window.FreshQR ? FreshQR.svg(qrUrl(code), { size }) : '';
+const codeFrom = (raw) => { const s = String(raw || '').trim(); const m = s.match(/\/c\/([A-Za-z0-9-]+)/); return (m ? m[1] : s).toUpperCase().replace(/\s+/g, ''); };
+const locSelect = (name, value) => `<select class="input" name="${name}">${LOCATIONS.map((l) => `<option value="${l}" ${l === value ? 'selected' : ''}>${LOC_ICON[l]} ${l[0].toUpperCase() + l.slice(1)}</option>`).join('')}</select>`;
+const sizeSelect = (value) => `<select class="input" name="size">${SIZES.map((s) => `<option ${s === value ? 'selected' : ''}>${s}</option>`).join('')}</select>`;
+
+// Camera scanning (uses the browser's built-in BarcodeDetector where available)
+const scanner = { stream: null, timer: null };
+function stopScan() {
+  clearInterval(scanner.timer); scanner.timer = null;
+  if (scanner.stream) scanner.stream.getTracks().forEach((t) => t.stop());
+  scanner.stream = null;
+}
+async function startScan() {
+  const msg = $('#scanMsg');
+  const fallback = 'This browser cannot scan inside the page. Open your phone\'s camera app and point it at the QR code (it opens FreshTrack directly), or type the code on the right.';
+  if (!('BarcodeDetector' in window) || !navigator.mediaDevices?.getUserMedia) { msg.textContent = fallback; return; }
+  try {
+    const formats = await BarcodeDetector.getSupportedFormats();
+    if (!formats.includes('qr_code')) { msg.textContent = fallback; return; }
+    scanner.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+  } catch {
+    msg.textContent = 'Camera permission was blocked. Allow camera access in your browser settings, or type the code instead.';
+    return;
+  }
+  const video = $('#scanVideo');
+  video.srcObject = scanner.stream;
+  await video.play();
+  $('#scanBox').classList.add('live');
+  msg.textContent = 'Looking for a QR code…';
+  const det = new BarcodeDetector({ formats: ['qr_code'] });
+  scanner.timer = setInterval(async () => {
+    try {
+      const found = await det.detect(video);
+      if (found.length) { stopScan(); if (navigator.vibrate) navigator.vibrate(80); go('/c/' + encodeURIComponent(codeFrom(found[0].rawValue))); }
+    } catch {}
+  }, 250);
 }
 
-function checkoutModal() {
-  if (S.me.plan === 'plus') return toast('You already have Plus ✨', 'ok');
-  openModal('✨ Upgrade to FreshTrack Plus', `
-    <div class="banner violet">🎓 <span><b>Demo checkout.</b> No real payment is made. Use the test card <b>4242 4242 4242 4242</b>, any future expiry date and any CVC.</span></div>
-    <div class="log" style="justify-content:space-between;margin-bottom:1rem"><span class="n">FreshTrack Plus · monthly</span><b>RM5.90</b></div>
-    <form data-form="checkout" autocomplete="off">
-      <div class="field"><label>Name on card</label><input class="input" name="cardName" required value="${esc(S.me.name)}"></div>
-      <div class="field"><label>Card number</label><input class="input" name="cardNumber" inputmode="numeric" required placeholder="4242 4242 4242 4242" maxlength="23"></div>
-      <div class="row"><div class="field"><label>Expiry (MM/YY)</label><input class="input" name="expiry" required placeholder="12/29" maxlength="5"></div>
-        <div class="field"><label>CVC</label><input class="input" name="cvc" inputmode="numeric" required placeholder="123" maxlength="4"></div></div>
-      <button class="btn btn-plus btn-block btn-lg">Pay RM5.90 &amp; upgrade</button>
-      <p class="small muted" style="text-align:center;margin-top:.6rem">Cancel anytime from Plans & billing.</p>
+async function pageScan(el) {
+  el.innerHTML = `<div class="grid g-2">
+    <div class="card"><div class="card-head"><h2>📷 Scan a container</h2></div>
+      <p class="muted small">Point your camera at the QR code on a FreshTrack container. FreshTrack finds the container and shows what's inside.</p>
+      <div class="scanner" id="scanBox"><video id="scanVideo" playsinline muted></video><div class="scan-frame"></div><div class="scan-idle">📦<span>Camera is off</span></div></div>
+      <button class="btn btn-primary btn-block" data-act="scan-start" style="margin-top:1rem">Start camera</button>
+      <p id="scanMsg" class="small muted" style="margin-top:.6rem"></p></div>
+    <div class="stack">
+      <form class="card" data-form="scan-code"><div class="card-head"><h2>⌨️ Or type the code</h2></div>
+        <p class="small muted">The code is printed under every QR label, e.g. <b>FT-DEMOA</b>.</p>
+        <div style="display:flex;gap:.5rem"><input class="input" name="code" required placeholder="FT-XXXXXX" maxlength="40" style="text-transform:uppercase"><button class="btn btn-primary">Open</button></div></form>
+      <div class="card small"><b>💡 Tip:</b> you don't need to open the app first. Scanning a FreshTrack QR with your phone's normal camera app opens that container in FreshTrack straight away.</div>
+      <a class="card mini-recipe" href="#/inventory" style="text-decoration:none"><span class="e">📦</span><div><b>Inventory</b><div class="small muted">See every container, what's inside, and print QR labels</div></div></a>
+    </div></div>`;
+}
+
+async function pageContainer(el, code) {
+  const d = await api('GET', '/api/containers/scan/' + encodeURIComponent(code));
+  $('#pageTitle').textContent = d.container?.name || 'Container';
+  const back = '<div class="toolbar"><a class="btn btn-ghost btn-sm" href="#/inventory">← Inventory</a><a class="btn btn-soft btn-sm" href="#/scan">📷 Scan another</a></div>';
+  if (d.status === 'notfound') {
+    el.innerHTML = `${back}<div class="card empty"><div class="big">❓</div><h2>Unknown QR code</h2><p>No FreshTrack container has the code <b>${esc(d.code)}</b>. Check the code and try again.</p></div>`;
+    return;
+  }
+  if (d.status === 'other') {
+    el.innerHTML = `${back}<div class="card empty"><div class="big">🔒</div><h2>This container belongs to another household</h2><p>Container <b>${esc(d.code)}</b> is registered to someone else. Ask them to invite you to their household to share it.</p></div>`;
+    return;
+  }
+  if (d.status === 'unclaimed') {
+    el.innerHTML = `${back}<div class="grid g-2"><div class="card"><div class="card-head"><h2>🎉 New container found</h2><span class="badge s-fresh">Not activated</span></div>
+      <div style="display:flex;gap:1rem;align-items:center;margin-bottom:1rem"><div class="qr-box">${qrSvg(d.code, 96)}</div><div><b>${esc(d.code)}</b><div class="small muted">${esc(d.container.product || 'FreshTrack container')} · ${esc(d.container.size)}</div></div></div>
+      <p class="small muted">Activate it to link it to your household. You only do this once.</p>
+      <form data-form="claim" data-code="${esc(d.code)}">
+        <div class="field"><label>Give it a name</label><input class="input" name="name" value="${esc(d.suggestedName)}" maxlength="30" required></div>
+        <div class="row"><div class="field"><label>Size</label>${sizeSelect(d.container.size)}</div><div class="field"><label>Where will you keep it?</label>${locSelect('location', 'fridge')}</div></div>
+        <button class="btn btn-primary btn-block">Activate container</button></form></div></div>`;
+    return;
+  }
+  const c = d.container, it = c.item;
+  const t = todayStr();
+  const quick = ['chicken', 'fish', 'spinach', 'kangkung', 'tofu', 'minced_meat', 'prawns', 'yogurt'];
+  const cat = await catalog();
+  const history = d.history.length ? d.history.map((h) => `<div class="log"><span>${h.type === 'used' ? '✅' : '🗑'}</span><span class="n">${esc(h.name)}</span><span class="k">${h.type === 'used' ? 'used' : 'wasted'} · ${fmtDate(h.date)} · ${RM(h.value)}</span></div>`).join('') : '<p class="small muted">No history yet.</p>';
+  el.innerHTML = `${back}<div class="grid g-main">
+    <div class="stack">
+      ${it ? `<div class="card container-hero st-${it.status}"><div class="card-head"><h2>Inside ${esc(c.name)}</h2>${badge(it.status)}</div>
+          <div style="display:flex;gap:1rem;align-items:center"><span class="emo-xl">${it.emoji}</span><div>
+            <div style="font-size:1.35rem;font-weight:800">${esc(it.name)}</div>
+            <div class="muted">${esc(+it.qty)} ${esc(it.unit)} · ${LOC_ICON[it.storage] || ''} ${esc(it.storage)} · ${RM(it.price)}</div>
+            <div style="margin-top:.3rem;font-weight:700;color:${['expired', 'today'].includes(it.status) ? 'var(--red-600)' : it.status === 'urgent' ? 'var(--orange-600)' : 'var(--green-700)'}">${daysText(it.daysLeft)} · expires ${fmtDate(it.expiry_date, { day: 'numeric', month: 'short', year: 'numeric' })}</div>
+            <div class="small muted">${esc(it.action)}</div></div></div>
+          <div class="acts" style="display:flex;gap:.5rem;flex-wrap:wrap;margin-top:1.2rem">
+            <button class="btn btn-primary" data-act="use" data-id="${it.id}">✓ Used it</button>
+            <button class="btn btn-danger" data-act="waste" data-id="${it.id}">🗑 Wasted</button>
+            <button class="btn btn-ghost" data-act="edit-item" data-id="${it.id}">✎ Edit</button>
+            <a class="btn btn-ghost" href="#/recipes">🍳 Recipes</a>
+            <button class="btn btn-ghost" data-act="container-empty" data-id="${c.id}">Take out of container</button></div>
+          <p class="small muted" style="margin-top:1rem">One food per container. Use, waste or take this food out before adding something new.</p></div>`
+      : `<div class="card"><div class="card-head"><h2>➕ Add food to ${esc(c.name)}</h2><span class="badge s-fresh">Empty</span></div>
+          <div class="quick">${quick.map((k) => { const x = cat.items.find((i) => i.key === k); return `<button type="button" class="chip" data-act="quick-pick" data-k="${k}">${esc(x.name.split(' (')[0])}</button>`; }).join('')}</div>
+          <form data-form="container-item" data-id="${c.id}">
+            <div class="field"><label>Food name</label><input class="input" name="name" list="catList" required maxlength="60" placeholder="e.g. Chicken, Bayam, Leftover curry" autocomplete="off">
+              <datalist id="catList">${cat.items.map((i) => `<option value="${esc(i.name)}">`).join('')}</datalist><span class="hint" id="autoHint"></span></div>
+            <div class="row"><div class="field"><label>Quantity</label><input class="input" name="qty" type="number" min="0.01" step="any" value="1" required></div>
+              <div class="field"><label>Unit</label><input class="input" name="unit" value="pack" maxlength="15"></div></div>
+            <div class="row"><div class="field"><label>Expiry date</label><input class="input" type="date" name="expiryDate" value="${addDays(t, 3)}" min="${t}" required></div>
+              <div class="field"><label>Storage location</label>${locSelect('storage', c.location)}</div></div>
+            <input type="hidden" name="purchaseDate" value="${t}"><input type="hidden" name="category" value="other"><input type="hidden" name="price" value="">
+            <button class="btn btn-primary btn-block btn-lg">Add to ${esc(c.name)}</button></form></div>`}
+      <div class="card"><div class="card-head"><h2>🕑 History of this container</h2></div>${history}</div>
+    </div>
+    <div class="stack">
+      <div class="card" style="text-align:center"><div class="qr-box" style="margin:0 auto .6rem">${qrSvg(c.code, 150)}</div>
+        <div style="font-weight:800;font-size:1.2rem">${esc(c.name)}</div><div class="muted small">${esc(c.code)} · ${esc(c.size)} · ${LOC_ICON[c.location]} ${esc(c.location)}</div>
+        <div style="display:flex;gap:.5rem;justify-content:center;margin-top:1rem;flex-wrap:wrap">
+          <button class="btn btn-soft btn-sm" data-act="print-labels" data-ids="${c.id}">🖨 Print label</button>
+          <button class="btn btn-ghost btn-sm" data-act="container-edit" data-id="${c.id}" data-name="${esc(c.name)}" data-size="${esc(c.size)}" data-loc="${c.location}">✎ Edit</button></div></div>
+      <div class="card small muted">📦 ${esc(c.product || 'FreshTrack container')}${c.claimedAt ? ` · activated ${fmtDate(c.claimedAt.slice(0, 10))}` : ''}<br><button class="btn btn-ghost btn-sm" style="margin-top:.6rem" data-act="container-remove" data-id="${c.id}">Remove from my account</button></div>
+    </div></div>`;
+}
+
+async function printLabels(ids) {
+  const d = await api('GET', '/api/containers');
+  const list = ids === 'all' ? d.containers : d.containers.filter((c) => String(c.id) === String(ids));
+  if (!list.length) return toast('No containers to print');
+  let area = $('#printArea');
+  if (!area) { area = document.createElement('div'); area.id = 'printArea'; document.body.appendChild(area); }
+  area.innerHTML = `<div class="labels">${list.map((c) => `<div class="label">${qrSvg(c.code, 150)}<b>${esc(c.name)}</b><span>${esc(c.code)} · ${esc(c.size)}</span><small>Scan with FreshTrack</small></div>`).join('')}</div>`;
+  setTimeout(() => window.print(), 100);
+}
+
+// ----- shop: container sets -----
+async function pageShop(el) {
+  const d = await api('GET', '/api/shop');
+  S.products = d.products;
+  const pic = { starter: '🥡', family: '👨‍👩‍👧', mealprep: '🍱', single: '📦', stickers: '🏷️' };
+  el.innerHTML = `
+    <div class="card shop-hero"><div><h2>The FreshTrack app is free. Our smart QR containers make it effortless.</h2>
+      <p class="muted" style="margin:0">Every container has its own QR code. Put food in, scan, and FreshTrack remembers what's inside and when to use it.</p></div><span class="shop-emoji">📦</span></div>
+    <div class="products">${d.products.map((p) => `<div class="product ${p.id === 'family' ? 'featured' : ''}">
+        ${p.tag ? `<span class="badge ${p.id === 'family' ? 'badge-plus' : 'badge-free'}">${esc(p.tag)}</span>` : ''}
+        <div class="p-emoji">${pic[p.id] || '📦'}</div><h3>${esc(p.name)}</h3><p class="small muted">${esc(p.desc)}</p>
+        <div class="p-price">RM${p.price.toFixed(2)}</div><div class="small muted">${p.containers} QR ${p.id === 'stickers' ? 'stickers' : `container${p.containers > 1 ? 's' : ''}`}</div>
+        <button class="btn ${p.id === 'family' ? 'btn-primary' : 'btn-soft'} btn-block" data-act="order" data-id="${p.id}" style="margin-top:1rem">Order</button></div>`).join('')}</div>
+    <div class="grid g-3" style="margin:1.2rem 0">
+      <div class="card"><b>1. Order a set</b><p class="small muted" style="margin:.3rem 0 0">Containers arrive with a unique QR code on each lid.</p></div>
+      <div class="card"><b>2. Scan to activate</b><p class="small muted" style="margin:.3rem 0 0">Scan each QR once to link it to your household.</p></div>
+      <div class="card"><b>3. Fill, scan, track</b><p class="small muted" style="margin:.3rem 0 0">Add food when you fill a container. FreshTrack reminds you before it expires.</p></div>
+    </div>
+    <div class="card"><div class="card-head"><h2>🧾 Your orders</h2><span class="small muted">Demo orders — no real payment</span></div>
+      ${d.orders.length ? `<table class="cmp"><tr><th>Date</th><th>Product</th><th>Containers</th><th>Total</th></tr>${d.orders.map((o) => `<tr><td>${esc(o.created_at.slice(0, 10))}</td><td>${esc(o.product_name)}${o.qty > 1 ? ` × ${o.qty}` : ''}</td><td>${o.containers}</td><td>RM${o.amount.toFixed(2)}</td></tr>`).join('')}</table>` : '<p class="muted">No orders yet.</p>'}</div>`;
+}
+
+function orderModal(id) {
+  const p = S.products.find((x) => x.id === id);
+  openModal(`🛒 Order ${esc(p.name)}`, `
+    <div class="banner violet">🎓 <span><b>Demo checkout.</b> No real payment is made. Your containers are added to your account straight away so you can print their QR labels.</span></div>
+    <form data-form="order" data-id="${p.id}">
+      <div class="log" style="justify-content:space-between"><span class="n">${esc(p.name)} · ${esc(p.desc)}</span><b>RM${p.price.toFixed(2)}</b></div>
+      <div class="row" style="margin-top:.8rem"><div class="field"><label>Quantity</label><select class="input" name="qty">${[1, 2, 3, 4, 5].map((n) => `<option value="${n}">${n}</option>`).join('')}</select></div>
+        <div class="field"><label>Payment method</label><select class="input" name="payment"><option value="fpx">FPX online banking</option><option value="ewallet">Touch 'n Go eWallet</option><option value="card">Credit / debit card</option></select></div></div>
+      <div class="field"><label>Delivery address</label><textarea class="input" name="address" rows="2" required minlength="10" maxlength="200" placeholder="e.g. Kolej Seroja, UiTM Puncak Alam, 42300 Selangor"></textarea></div>
+      <div class="log" style="justify-content:space-between"><span class="n">Delivery</span><b>Free</b></div>
+      <button class="btn btn-primary btn-block btn-lg" style="margin-top:1rem">Place order</button>
     </form>`);
 }
 
 // ----- settings -----
 async function pageSettings(el) {
   const u = S.me;
-  const isPlus = u.plan === 'plus';
+  const isPlus = true;
   el.innerHTML = `<div class="grid g-2">
     <div class="stack">
       <form class="card" data-form="profile"><div class="card-head"><h2>👤 Profile & reminders</h2></div>
@@ -834,25 +1045,34 @@ const ACT = {
     const slot = $('#menuSlot');
     if (slot.innerHTML) { slot.innerHTML = ''; return; }
     slot.innerHTML = `<div class="menu"><div class="who"><b>${esc(S.me.name)}</b><div class="muted">${esc(S.me.email)}</div>
-      <span class="badge ${S.me.plan === 'plus' ? 'badge-plus' : 'badge-free'}" style="margin-top:.3rem">${S.me.plan === 'plus' ? '✨ Plus' : 'Free'}</span></div>
-      <a href="#/settings">⚙️ Settings</a><a href="#/plans">⭐ Plans & billing</a><a href="/">🌐 FreshTrack website</a><button data-act="logout">↩ Log out</button></div>`;
+      </div>
+      <a href="#/settings">⚙️ Settings</a><a href="#/inventory">📦 Inventory</a><a href="#/shop">🛍️ Shop containers</a><a href="/">🌐 FreshTrack website</a><button data-act="logout">↩ Log out</button></div>`;
   },
   demo: (ds, btn) => run(async () => {
     btn.disabled = true;
     S.me = (await api('POST', '/api/auth/demo')).user;
     toast('Welcome to the FreshTrack demo! 🥬', 'ok');
-    go('/dashboard');
+    afterLogin();
   }).finally(() => (btn.disabled = false)),
   logout: () => run(async () => { await api('POST', '/api/auth/logout'); S.me = null; S.catalog = null; location.href = '/'; }),
-  checkout: () => checkoutModal(),
-  'add-item': () => run(async () => {
-    if (S.me.limits.items) {
-      const { items } = await api('GET', '/api/items');
-      if (items.length >= S.me.limits.items) return upgradeModal(`Free plan holds up to ${S.me.limits.items} items.`);
-    }
-    await itemModal();
-  }),
-  'quick-pick': (ds) => { const f = $('form[data-form="item"]'); const m = S.catalog.items.find((i) => i.key === ds.k); f.name.value = m.name; f.qty.value = 1; autofillItem(f); f.qty.focus(); },
+  checkout: () => go('/shop'),
+  'scan-start': () => startScan(),
+  order: (ds) => orderModal(ds.id),
+  'print-labels': (ds) => run(() => printLabels(ds.ids)),
+  'add-stickers': () => openModal('＋ Add QR stickers', `<p class="muted small">Creates new QR codes linked to your household. Print them and stick them on containers you already own.</p>
+    <form data-form="stickers"><div class="row"><div class="field"><label>How many?</label><input class="input" type="number" name="count" min="1" max="20" value="4" required></div>
+      <div class="field"><label>Container size</label>${sizeSelect('Own container')}</div><div class="field"><label>Location</label>${locSelect('location', 'fridge')}</div></div>
+      <div class="modal-foot"><button type="button" class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary">Create QR codes</button></div></form>`),
+  'container-empty': (ds) => { if (confirm('Take the food out of this container? It stays in your inventory.')) run(async () => { await api('POST', `/api/containers/${ds.id}/empty`, {}); toast('Container is now empty', 'ok'); refresh(); }); },
+  'container-edit': (ds) => openModal('✎ Edit container', `<form data-form="container-edit" data-id="${ds.id}">
+      <div class="field"><label>Name</label><input class="input" name="name" value="${esc(ds.name)}" maxlength="30" required></div>
+      <div class="row"><div class="field"><label>Size</label>${sizeSelect(ds.size)}</div><div class="field"><label>Location</label>${locSelect('location', ds.loc)}</div></div>
+      <div class="modal-foot"><button type="button" class="btn btn-ghost" data-act="close-modal">Cancel</button><button class="btn btn-primary">Save</button></div></form>`),
+  'container-remove': (ds) => { if (confirm('Remove this container from your account? Any food inside stays in your inventory.')) run(async () => { await api('DELETE', '/api/containers/' + ds.id); toast('Container removed'); go('/inventory'); }); },
+  'add-item': () => run(addFoodPicker),
+  'pick-box': (ds) => { closeModal(); go('/c/' + encodeURIComponent(ds.code)); },
+  'add-other': () => run(() => itemModal(null, { noContainer: true })),
+  'quick-pick': (ds) => { const f = $('form[data-form="item"]') || $('form[data-form="container-item"]'); const m = S.catalog.items.find((i) => i.key === ds.k); f.name.value = m.name; f.qty.value = 1; autofillItem(f); f.qty.focus(); },
   'edit-item': (ds) => run(async () => itemModal(await findItem(ds.id))),
   'delete-item': (ds) => run(async () => { if (!confirm('Delete this item? (Use "Waste" instead if you threw it away.)')) return; await api('DELETE', '/api/items/' + ds.id); closeModal(); toast('Item deleted'); refresh(); }),
   use: (ds) => run(async () => { const it = await findItem(ds.id); if (it) useModal(it, 'use'); else toast('That item is no longer in your inventory'); }),
@@ -860,7 +1080,7 @@ const ACT = {
   'inv-status': (ds) => { S.inv.status = ds.s; renderInvList(); },
   'enable-notif': () => Notification.requestPermission().then((p) => { toast(p === 'granted' ? 'Browser notifications on 🔔' : 'Notifications were not allowed', p === 'granted' ? 'ok' : 'warn'); refresh(); }),
   'read-all': () => run(async () => { await api('POST', '/api/notifications/read', {}); refresh(); }),
-  diet: (ds) => { if (ds.k !== 'any' && S.me.plan !== 'plus') return upgradeModal('Personalised recipe filters are a Plus feature.'); S.recipeDiet = ds.k; refresh(); },
+  diet: (ds) => { S.recipeDiet = ds.k; refresh(); },
   'view-recipe': (ds) => run(() => recipeModal(ds.id)),
   cook: (ds) => cookModal(ds.id, { planId: ds.plan }),
   'shop-add': (ds) => run(async () => { const r = await api('POST', '/api/shopping', { name: ds.name, catalogKey: ds.k }); toast(`Added ${ds.name} to your shopping list`, 'ok'); if (r.warning) toast(r.warning, 'warn'); if (parseHash().path === '/shopping') refresh(); }),
@@ -897,11 +1117,11 @@ document.addEventListener('click', (e) => {
 // ---------------- form submissions ----------------
 const formData = (f) => Object.fromEntries(new FormData(f).entries());
 const FORMS = {
-  login: async (v) => { S.me = (await api('POST', '/api/auth/login', v)).user; go('/dashboard'); },
+  login: async (v) => { S.me = (await api('POST', '/api/auth/login', v)).user; afterLogin(); },
   register: async (v) => {
     S.me = (await api('POST', '/api/auth/register', v)).user;
     toast('Account created — welcome to FreshTrack! 🥬', 'ok');
-    go(v.plan === 'plus' ? '/plans?checkout=1' : '/dashboard');
+    afterLogin();
   },
   item: async (v, f) => {
     const body = { ...v };
@@ -926,13 +1146,20 @@ const FORMS = {
   'log-man': async (v) => { await api('POST', '/api/nutrition/log', { ...v, date: S.nutDate || todayStr() }); closeModal(); toast('Food logged', 'ok'); refresh(); },
   slot: async (v, f) => { await api('PUT', '/api/mealplan', { date: f.dataset.date, mealType: f.dataset.m, recipeId: v.recipeId }); closeModal(); refresh(); },
   join: async (v) => { const r = await api('POST', '/api/household/join', v); S.me = (await api('GET', '/api/me')).user; toast(`You joined ${r.household} 🏠`, 'ok'); render(); },
-  checkout: async (v) => {
-    S.me = (await api('POST', '/api/billing/upgrade', v)).user;
-    $('#modalRoot .modal-body').innerHTML = `<div class="success"><div class="big">✨</div><h2>Welcome to FreshTrack Plus!</h2>
-      <p class="muted">Unlimited inventory, advanced analytics, personalised recipes, meal prep and household sharing are now unlocked.</p>
-      <button class="btn btn-plus" data-act="close-modal">Start exploring</button></div>`;
-    const { path } = parseHash();
-    if ($('#shell')) { updateShell(path); refresh(); }
+  'scan-code': async (v) => { go('/c/' + encodeURIComponent(codeFrom(v.code))); },
+  claim: async (v, f) => { const r = await api('POST', `/api/containers/scan/${encodeURIComponent(f.dataset.code)}/claim`, v); toast(`${r.container.name} is activated 🎉`, 'ok'); refresh(); },
+  'container-item': async (v, f) => {
+    const body = { ...v }; if (body.price === '') delete body.price; if (body.category === 'other') delete body.category;
+    const r = await api('POST', `/api/containers/${f.dataset.id}/item`, body);
+    toast(`${r.item.name} added to ${r.item.container_name} · ${daysText(r.item.daysLeft).toLowerCase()}`, 'ok'); refresh();
+  },
+  'container-edit': async (v, f) => { await api('PUT', '/api/containers/' + f.dataset.id, v); closeModal(); toast('Container updated', 'ok'); refresh(); },
+  stickers: async (v) => { const r = await api('POST', '/api/containers', v); closeModal(); toast(`${r.created} QR code(s) created — print their labels`, 'ok'); go('/inventory'); refresh(); },
+  order: async (v, f) => {
+    const r = await api('POST', '/api/shop/order', { ...v, productId: f.dataset.id });
+    $('#modalRoot .modal-body').innerHTML = `<div class="success"><div class="big">📦</div><h2>Order placed!</h2>
+      <p class="muted">${esc(r.product)}${r.qty > 1 ? ` × ${r.qty}` : ''} · RM${r.amount.toFixed(2)}. <b>${r.containers}</b> new QR container${r.containers > 1 ? 's were' : ' was'} added to your account.</p>
+      <div style="display:flex;gap:.5rem;justify-content:center"><button class="btn btn-ghost" data-act="close-modal">Close</button><a class="btn btn-primary" href="#/inventory">See my containers</a></div></div>`;
   },
   profile: async (v) => { S.me = (await api('PUT', '/api/me', { name: v.name, remindDays: Number(v.remindDays), diet: v.diet })).user; toast('Settings saved', 'ok'); updateShell('/settings'); refreshUnread(); },
   goals: async (v) => { S.me = (await api('PUT', '/api/me', { goals: v })).user; toast('Targets saved', 'ok'); },
@@ -971,6 +1198,10 @@ document.addEventListener('submit', async (e) => {
 // ---------------- boot ----------------
 (async () => {
   try { S.me = (await api('GET', '/api/me')).user; } catch {}
-  if (!S.me && !['/login', '/register'].includes(parseHash().path)) { location.hash = '/login'; return; }
+  const start = parseHash().path;
+  if (!S.me && !['/login', '/register'].includes(start)) {
+    if (start.startsWith('/c/')) sessionStorage.setItem('ft_after', start); // scanned a QR while logged out
+    location.hash = '/login'; return;
+  }
   render();
 })();

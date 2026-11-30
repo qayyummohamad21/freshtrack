@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FreshTrack sample QR stickers</title>
+  <link rel="icon" href="/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/base.css">
+  <style>
+    body { padding: 2rem; }
+    .wrap { max-width: 900px; margin: 0 auto; }
+    .labels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 1rem 0 2rem; }
+    .label { border: 1.5px dashed #9ab; border-radius: 14px; padding: 14px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 4px; background: #fff; break-inside: avoid; }
+    .label b { font-size: 1.1rem; }
+    .label span { font-size: .85rem; color: var(--muted); }
+    .label small { color: var(--green-700); font-weight: 700; }
+    .label .tag { font-size: .7rem; text-transform: uppercase; letter-spacing: .06em; color: var(--orange-600); font-weight: 800; }
+    @media print { body { padding: 0; } .no-print { display: none !important; } .label svg { width: 38mm; height: 38mm; } }
+    @media (max-width: 640px) { .labels { grid-template-columns: repeat(2, 1fr); } }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div class="no-print">
+    <a href="/" class="logo"><img src="/logo.svg" alt=""><span>Fresh<b>Track</b></span></a>
+    <h1 style="margin-top:1rem">Sample QR stickers</h1>
+    <p class="muted">Print this page and stick the labels on any containers for a live demo. Scanning a label with a phone camera opens that container in FreshTrack.</p>
+    <button class="btn btn-primary" onclick="window.print()">🖨 Print stickers</button>
+  </div>
+  <h2 style="margin-top:1.5rem">Demo account containers</h2>
+  <p class="muted small">Log in with the demo account first. These are already activated as Containers A to I (E and F are empty, ready for a live demo).</p>
+  <div class="labels" id="demo"></div>
+  <h2>New containers (not activated)</h2>
+  <p class="muted small">Scan one of these while logged in to show the "activate a new container" step. Each can only be activated once; refresh this page for new codes.</p>
+  <div class="labels" id="fresh"></div>
+</div>
+<script src="/js/qr.js"></script>
+<script>
+  const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const label = (code, title, sub, tag) => `<div class="label">${tag ? `<span class="tag">${tag}</span>` : ''}${FreshQR.svg(location.origin + '/c/' + code, { size: 150 })}<b>${esc(title)}</b><span>${esc(code)}${sub ? ' · ' + esc(sub) : ''}</span><small>Scan with FreshTrack</small></div>`;
+  const demo = [['A', '1.0 L', 'Chicken'], ['B', '1.5 L', 'Bayam'], ['C', '1.5 L', 'Kangkung'], ['D', '500 ml', 'Tauhu'], ['E', '1.0 L', 'Empty'], ['F', '500 ml', 'Empty'],
+    ['G', '1.0 L', 'Taugeh'], ['H', '1.5 L', 'Broccoli'], ['I', '1.0 L', 'Timun']];
+  document.getElementById('demo').innerHTML = demo.map(([l, size, food]) => label('FT-DEMO' + l, 'Container ' + l, size, 'Demo · ' + food)).join('');
+  fetch('/api/samples').then((r) => r.json()).then((d) => {
+    document.getElementById('fresh').innerHTML = d.samples.map((s) => label(s.code, 'New container', s.size, 'New')).join('');
+  }).catch(() => { document.getElementById('fresh').innerHTML = '<p class="muted">Could not load new codes. Is the server running?</p>'; });
+</script>
+</body>
+</html>

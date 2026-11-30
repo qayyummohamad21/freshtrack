@@ -14,7 +14,7 @@ CREATE TABLE IF NOT EXISTS households (
   name TEXT NOT NULL,
   invite_code TEXT UNIQUE NOT NULL,
   owner_id INTEGER,
-  created_at TEXT DEFAULT (datetime('now'))
+  created_at TEXT DEFAULT (datetime('now', 'localtime'))
 );
 CREATE TABLE IF NOT EXISTS users (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -33,7 +33,7 @@ CREATE TABLE IF NOT EXISTS users (
   diet TEXT DEFAULT 'any',
   remind_days INTEGER DEFAULT 3,
   is_demo INTEGER DEFAULT 0,
-  created_at TEXT DEFAULT (datetime('now'))
+  created_at TEXT DEFAULT (datetime('now', 'localtime'))
 );
 CREATE TABLE IF NOT EXISTS sessions (
   token TEXT PRIMARY KEY,
@@ -53,7 +53,7 @@ CREATE TABLE IF NOT EXISTS items (
   storage TEXT NOT NULL DEFAULT 'fridge',
   purchase_date TEXT NOT NULL,
   expiry_date TEXT NOT NULL,
-  created_at TEXT DEFAULT (datetime('now'))
+  created_at TEXT DEFAULT (datetime('now', 'localtime'))
 );
 CREATE INDEX IF NOT EXISTS idx_items_household ON items(household_id);
 CREATE TABLE IF NOT EXISTS item_events (
@@ -84,7 +84,7 @@ CREATE TABLE IF NOT EXISTS meal_logs (
   name TEXT NOT NULL,
   calories REAL DEFAULT 0, protein REAL DEFAULT 0, carbs REAL DEFAULT 0, fat REAL DEFAULT 0, sugar REAL DEFAULT 0,
   recipe_id TEXT,
-  created_at TEXT DEFAULT (datetime('now'))
+  created_at TEXT DEFAULT (datetime('now', 'localtime'))
 );
 CREATE INDEX IF NOT EXISTS idx_meals_user ON meal_logs(user_id, date);
 CREATE TABLE IF NOT EXISTS meal_plans (
@@ -103,7 +103,7 @@ CREATE TABLE IF NOT EXISTS shopping (
   qty TEXT DEFAULT '',
   catalog_key TEXT,
   done INTEGER DEFAULT 0,
-  created_at TEXT DEFAULT (datetime('now'))
+  created_at TEXT DEFAULT (datetime('now', 'localtime'))
 );
 CREATE TABLE IF NOT EXISTS payments (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -111,9 +111,44 @@ CREATE TABLE IF NOT EXISTS payments (
   amount REAL NOT NULL,
   card_last4 TEXT,
   status TEXT NOT NULL DEFAULT 'demo',
-  created_at TEXT DEFAULT (datetime('now'))
+  created_at TEXT DEFAULT (datetime('now', 'localtime'))
 );
 `);
+
+// ---- Smart QR containers ----
+db.exec(`
+CREATE TABLE IF NOT EXISTS containers (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  code TEXT UNIQUE NOT NULL,
+  household_id INTEGER REFERENCES households(id),
+  name TEXT,
+  size TEXT NOT NULL DEFAULT '1.0 L',
+  location TEXT NOT NULL DEFAULT 'fridge',
+  product TEXT,
+  is_sample INTEGER DEFAULT 0,
+  claimed_at TEXT,
+  created_at TEXT DEFAULT (datetime('now', 'localtime'))
+);
+CREATE INDEX IF NOT EXISTS idx_containers_household ON containers(household_id);
+CREATE TABLE IF NOT EXISTS orders (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL,
+  household_id INTEGER NOT NULL,
+  product_id TEXT NOT NULL,
+  product_name TEXT NOT NULL,
+  qty INTEGER NOT NULL,
+  containers INTEGER NOT NULL,
+  amount REAL NOT NULL,
+  status TEXT NOT NULL DEFAULT 'demo',
+  created_at TEXT DEFAULT (datetime('now', 'localtime'))
+);
+`);
+// Add container columns to older databases
+const hasCol = (table, col) => db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === col);
+if (!hasCol('items', 'container_id')) db.exec('ALTER TABLE items ADD COLUMN container_id INTEGER REFERENCES containers(id)');
+if (!hasCol('item_events', 'container_id')) db.exec('ALTER TABLE item_events ADD COLUMN container_id INTEGER');
+// One food item per container
+db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_items_container ON items(container_id) WHERE container_id IS NOT NULL');
 
 // Run several statements atomically
 function tx(fn) {

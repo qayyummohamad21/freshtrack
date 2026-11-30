@@ -116,7 +116,9 @@ function sessionUser(req) {
 // Basic in-memory rate limit for login/register
 const attempts = new Map();
 function rateLimit(req, key, max = 10, windowMs = 15 * 60000) {
-  const k = `${key}:${req.socket.remoteAddress}`;
+  // Behind a host's proxy (e.g. Render), the real visitor IP is the first x-forwarded-for entry
+  const fwd = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+  const k = `${key}:${fwd || req.socket.remoteAddress}`;
   const now = Date.now();
   const list = (attempts.get(k) || []).filter((t) => now - t < windowMs);
   if (list.length >= max) throw new HttpError(429, 'Too many attempts. Please wait a few minutes.');
@@ -177,10 +179,28 @@ function insertItem(ctx, b) {
   const purchase = b.purchaseDate ? date(b.purchaseDate, 'Purchase date') : L.today();
   const expiry = b.expiryDate ? date(b.expiryDate, 'Expiry date') : L.addDays(purchase, cat ? cat.d : 7);
   const price = num(b.price, { min: 0, max: 100000, name: 'Price', def: cat ? L.round(cat.p * qty) : 0 });
-  const storage = ['fridge', 'freezer', 'pantry', 'counter'].includes(b.storage) ? b.storage : 'fridge';
-  const r = db.prepare(`INSERT INTO items (household_id, added_by, name, catalog_key, category, qty, unit, price, storage, purchase_date, expiry_date)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(ctx.household.id, ctx.user.id, name, catalogKey, category, qty, unit, price, storage, purchase, expiry);
-  return L.itemView(db.prepare('SELECT * FROM items WHERE id = ?').get(Number(r.lastInsertRowid)), ctx.user.remind_days);
+  const container = b.containerId ? emptyContainer(ctx, b.containerId) : null;
+  const storage = STORAGE.includes(b.storage) ? b.storage : container ? container.location : 'fridge';
+  if (expiry < purchase) throw bad('Expiry date cannot be before the purchase date');
+  const r = db.prepare(`INSERT INTO items (household_id, added_by, name, catalog_key, category, qty, unit, price, storage, purchase_date, expiry_date, container_id)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(ctx.household.id, ctx.user.id, name, catalogKey, category, qty, unit, price, storage, purchase, expiry, container ? container.id : null);
+  return itemById(ctx, Number(r.lastInsertRowid));
+}
+
+const STORAGE = ['fridge', 'freezer', 'pantry', 'counter'];
+function itemById(ctx, id) {
+  const row = db.prepare(`SELECT i.*, c.name AS container_name, c.code AS container_code FROM items i
+    LEFT JOIN containers c ON c.id = i.container_id WHERE i.id = ? AND i.household_id = ?`).get(id, ctx.household.id);
+  if (!row) throw new HttpError(404, 'Item not found');
+  return L.itemView(row, ctx.user.remind_days);
+}
+// A container of this household that has no food in it (one item per container)
+function emptyContainer(ctx, id) {
+  const c = db.prepare('SELECT * FROM containers WHERE id = ? AND household_id = ?').get(Number(id), ctx.household.id);
+  if (!c) throw new HttpError(404, 'Container not found');
+  const busy = db.prepare('SELECT name FROM items WHERE container_id = ?').get(c.id);
+  if (busy) throw new HttpError(409, `${c.name} already holds ${busy.name}. Use or empty it first — one food per container.`);
+  return c;
 }
 
 function dayTotals(userId, d) {
@@ -250,6 +270,8 @@ route('POST', '/api/auth/demo', async (req, res) => {
     user = createUser({ name: 'Aisyah (Demo)', email: DEMO_EMAIL, password: DEMO_PASSWORD, isDemo: 1 });
     seedDemoData(user);
     user = db.prepare('SELECT * FROM users WHERE id = ?').get(user.id);
+  } else if (!db.prepare('SELECT 1 FROM containers WHERE household_id = ?').get(user.household_id)) {
+    seedDemoData(user); // demo created before QR containers existed
   }
   createSession(res, user.id);
   return { user: publicUser(L.getContext(user)) };
@@ -336,6 +358,10 @@ route('POST', '/api/items', async (req, res, { ctx, body }) => {
 route('PUT', '/api/items/:id', async (req, res, { ctx, body, params }) => {
   const it = getItem(ctx, params.id);
   const name = body.name !== undefined ? str(body.name, { min: 1, max: 60, name: 'Item name' }) : it.name;
+  if (body.containerId !== undefined && Number(body.containerId || 0) !== Number(it.container_id || 0)) {
+    const c = body.containerId ? emptyContainer(ctx, body.containerId) : null;
+    db.prepare('UPDATE items SET container_id = ? WHERE id = ?').run(c ? c.id : null, it.id);
+  }
   const catalogKey = body.name !== undefined && body.name !== it.name ? detectCatalogKey(name) : it.catalog_key;
   db.prepare('UPDATE items SET name = ?, catalog_key = ?, category = ?, qty = ?, unit = ?, price = ?, storage = ?, purchase_date = ?, expiry_date = ? WHERE id = ?').run(
     name, catalogKey,
@@ -348,7 +374,7 @@ route('PUT', '/api/items/:id', async (req, res, { ctx, body, params }) => {
     body.expiryDate ? date(body.expiryDate, 'Expiry date') : it.expiry_date,
     it.id
   );
-  return { item: L.itemView(getItem(ctx, it.id), ctx.user.remind_days) };
+  return { item: itemById(ctx, it.id) };
 });
 
 route('DELETE', '/api/items/:id', async (req, res, { ctx, params }) => {
@@ -689,13 +715,11 @@ route('POST', '/api/household/join', async (req, res, { ctx, body }) => {
   const target = db.prepare('SELECT * FROM households WHERE invite_code = ?').get(code);
   if (!target) throw new HttpError(404, 'Invite code not found');
   if (target.id === ctx.household.id) throw bad('You are already in this household');
-  const owner = db.prepare('SELECT plan FROM users WHERE id = ?').get(target.owner_id);
-  if (!owner || owner.plan !== 'plus') throw new HttpError(402, 'That household owner needs FreshTrack Plus to share');
   const others = db.prepare('SELECT COUNT(*) n FROM users WHERE household_id = ? AND id != ?').get(ctx.household.id, ctx.user.id).n;
   if (ctx.household.owner_id === ctx.user.id && others > 0) throw bad('Remove the other members from your household before joining another one');
   tx(() => {
     // bring your food with you
-    for (const tbl of ['items', 'shopping', 'item_events']) db.prepare(`UPDATE ${tbl} SET household_id = ? WHERE household_id = ?`).run(target.id, ctx.household.id);
+    for (const tbl of ['items', 'shopping', 'item_events', 'containers']) db.prepare(`UPDATE ${tbl} SET household_id = ? WHERE household_id = ?`).run(target.id, ctx.household.id);
     db.prepare('UPDATE users SET household_id = ? WHERE id = ?').run(target.id, ctx.user.id);
   });
   return { ok: true, household: target.name };
@@ -721,44 +745,167 @@ route('DELETE', '/api/household/members/:id', async (req, res, { ctx, params }) 
   return { ok: true };
 });
 
-// --- billing (simulated checkout — no real payment is processed) ---
-function luhn(numStr) {
-  let sum = 0, alt = false;
-  for (let i = numStr.length - 1; i >= 0; i--) {
-    let n = Number(numStr[i]);
-    if (alt) { n *= 2; if (n > 9) n -= 9; }
-    sum += n; alt = !alt;
+// --- smart QR containers ---
+const CODE_CHARS = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
+const SIZES = ['500 ml', '750 ml', '1.0 L', '1.5 L', '2.0 L', 'Own container'];
+function newCode() {
+  for (;;) {
+    let c = 'FT-';
+    for (let i = 0; i < 6; i++) c += CODE_CHARS[crypto.randomInt(CODE_CHARS.length)];
+    if (!db.prepare('SELECT 1 FROM containers WHERE code = ?').get(c)) return c;
   }
-  return sum % 10 === 0;
 }
+// Accepts a raw code ("FT-7K2M9Q") or a scanned URL (".../c/FT-7K2M9Q")
+function normaliseCode(raw) {
+  let s = decodeURIComponent(String(raw || '')).trim();
+  const m = s.match(/\/c\/([A-Za-z0-9-]+)/);
+  if (m) s = m[1];
+  s = s.toUpperCase().replace(/\s+/g, '');
+  if (!/^[A-Z0-9-]{4,20}$/.test(s)) throw bad('That does not look like a FreshTrack QR code');
+  return s;
+}
+function letterName(n) { // 0 -> A, 25 -> Z, 26 -> AA
+  let s = '';
+  for (n += 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s;
+  return s;
+}
+function nextContainerNames(householdId, count) {
+  const used = new Set(db.prepare('SELECT name FROM containers WHERE household_id = ?').all(householdId).map((r) => r.name));
+  const out = [];
+  for (let i = 0; out.length < count; i++) { const n = `Container ${letterName(i)}`; if (!used.has(n)) out.push(n); }
+  return out;
+}
+function containerView(ctx, c) {
+  const row = db.prepare(`SELECT i.*, c.name AS container_name, c.code AS container_code FROM items i
+    LEFT JOIN containers c ON c.id = i.container_id WHERE i.container_id = ?`).get(c.id);
+  const item = row ? L.itemView(row, ctx.user.remind_days) : null;
+  return { id: c.id, code: c.code, name: c.name, size: c.size, location: c.location, product: c.product, claimedAt: c.claimed_at,
+    item, status: item ? item.status : 'empty' };
+}
+function createContainers(ctx, specs, product) { // specs: [[size, count], ...]
+  const total = specs.reduce((a, [, n]) => a + n, 0);
+  const names = nextContainerNames(ctx.household.id, total);
+  const ins = db.prepare(`INSERT INTO containers (code, household_id, name, size, location, product, claimed_at) VALUES (?, ?, ?, ?, ?, ?, datetime('now', 'localtime'))`);
+  const ids = [];
+  let k = 0;
+  for (const [size, n] of specs) for (let i = 0; i < n; i++) ids.push(Number(ins.run(newCode(), ctx.household.id, names[k++], size, 'fridge', product).lastInsertRowid));
+  return ids;
+}
+const getContainer = (ctx, id) => {
+  const c = db.prepare('SELECT * FROM containers WHERE id = ? AND household_id = ?').get(Number(id), ctx.household.id);
+  if (!c) throw new HttpError(404, 'Container not found');
+  return c;
+};
 
-route('GET', '/api/billing', async (req, res, { ctx }) => ({
-  plan: ctx.plan, ownPlan: ctx.user.plan, planSource: ctx.planSource, price: L.PLUS_PRICE,
-  payments: db.prepare('SELECT id, amount, card_last4, status, created_at FROM payments WHERE user_id = ? ORDER BY id DESC').all(ctx.user.id),
-}));
-
-route('POST', '/api/billing/upgrade', async (req, res, { ctx, body }) => {
-  if (ctx.user.plan === 'plus') throw bad('You are already on FreshTrack Plus');
-  str(body.cardName, { min: 2, max: 60, name: 'Name on card' });
-  const number = String(body.cardNumber || '').replace(/\s+/g, '');
-  if (!/^\d{13,19}$/.test(number) || !luhn(number)) throw bad('Card number is not valid (demo tip: use 4242 4242 4242 4242)');
-  const m = String(body.expiry || '').match(/^(\d{2})\s*\/\s*(\d{2})$/);
-  if (!m || Number(m[1]) < 1 || Number(m[1]) > 12) throw bad('Expiry must be MM/YY');
-  const exp = new Date(2000 + Number(m[2]), Number(m[1]), 1);
-  if (exp < new Date()) throw bad('Card has expired');
-  if (!/^\d{3,4}$/.test(String(body.cvc || ''))) throw bad('CVC must be 3 or 4 digits');
-  tx(() => {
-    db.prepare("UPDATE users SET plan = 'plus', plus_since = datetime('now') WHERE id = ?").run(ctx.user.id);
-    db.prepare("INSERT INTO payments (user_id, amount, card_last4, status) VALUES (?, ?, ?, 'demo')").run(ctx.user.id, L.PLUS_PRICE, number.slice(-4));
-  });
-  const fresh = db.prepare('SELECT * FROM users WHERE id = ?').get(ctx.user.id);
-  return { user: publicUser(L.getContext(fresh)) };
+route('GET', '/api/containers', async (req, res, { ctx }) => {
+  const list = db.prepare('SELECT * FROM containers WHERE household_id = ? ORDER BY length(name), name').all(ctx.household.id).map((c) => containerView(ctx, c));
+  const inUse = list.filter((c) => c.item).length;
+  return { containers: list, stats: { total: list.length, inUse, empty: list.length - inUse }, sizes: SIZES };
 });
 
-route('POST', '/api/billing/cancel', async (req, res, { ctx }) => {
-  db.prepare("UPDATE users SET plan = 'free', plus_since = NULL WHERE id = ?").run(ctx.user.id);
-  const fresh = db.prepare('SELECT * FROM users WHERE id = ?').get(ctx.user.id);
-  return { user: publicUser(L.getContext(fresh)) };
+// Create QR containers/stickers for your household (e.g. a sticker pack for your own boxes)
+route('POST', '/api/containers', async (req, res, { ctx, body }) => {
+  const count = num(body.count, { min: 1, max: 20, name: 'Number of containers', def: 1 });
+  const size = SIZES.includes(body.size) ? body.size : 'Own container';
+  const ids = tx(() => createContainers(ctx, [[size, Math.floor(count)]], 'QR sticker'));
+  if (STORAGE.includes(body.location)) db.prepare(`UPDATE containers SET location = ? WHERE id IN (${ids.map(() => '?').join(',')})`).run(body.location, ...ids);
+  return { created: ids.length };
+});
+
+// What happens when a QR code is scanned
+route('GET', '/api/containers/scan/:code', async (req, res, { ctx, params }) => {
+  const code = normaliseCode(params.code);
+  const c = db.prepare('SELECT * FROM containers WHERE code = ?').get(code);
+  if (!c) return { status: 'notfound', code };
+  if (!c.household_id) return { status: 'unclaimed', code, container: { code: c.code, size: c.size, product: c.product }, suggestedName: nextContainerNames(ctx.household.id, 1)[0] };
+  if (c.household_id !== ctx.household.id) return { status: 'other', code };
+  const history = db.prepare('SELECT name, type, qty, unit, value, reason, date FROM item_events WHERE container_id = ? AND household_id = ? ORDER BY id DESC LIMIT 5').all(c.id, ctx.household.id);
+  return { status: 'yours', code, container: containerView(ctx, c), history };
+});
+
+route('POST', '/api/containers/scan/:code/claim', async (req, res, { ctx, params, body }) => {
+  const code = normaliseCode(params.code);
+  const c = db.prepare('SELECT * FROM containers WHERE code = ?').get(code);
+  if (!c) throw new HttpError(404, 'Unknown QR code');
+  if (c.household_id) throw new HttpError(409, c.household_id === ctx.household.id ? 'This container is already yours' : 'This container belongs to another household');
+  const name = body.name ? str(body.name, { min: 1, max: 30, name: 'Container name' }) : nextContainerNames(ctx.household.id, 1)[0];
+  db.prepare("UPDATE containers SET household_id = ?, name = ?, size = ?, location = ?, claimed_at = datetime('now', 'localtime') WHERE id = ?").run(
+    ctx.household.id, name, SIZES.includes(body.size) ? body.size : c.size, STORAGE.includes(body.location) ? body.location : 'fridge', c.id);
+  return { container: containerView(ctx, getContainer(ctx, c.id)) };
+});
+
+route('PUT', '/api/containers/:id', async (req, res, { ctx, params, body }) => {
+  const c = getContainer(ctx, params.id);
+  const location = STORAGE.includes(body.location) ? body.location : c.location;
+  db.prepare('UPDATE containers SET name = ?, size = ?, location = ? WHERE id = ?').run(
+    body.name ? str(body.name, { min: 1, max: 30, name: 'Container name' }) : c.name, SIZES.includes(body.size) ? body.size : c.size, location, c.id);
+  if (location !== c.location) db.prepare('UPDATE items SET storage = ? WHERE container_id = ?').run(location, c.id); // food moves with its box
+  return { container: containerView(ctx, getContainer(ctx, c.id)) };
+});
+
+// Unlink a container from this household (the food inside stays in the inventory)
+route('DELETE', '/api/containers/:id', async (req, res, { ctx, params }) => {
+  const c = getContainer(ctx, params.id);
+  tx(() => {
+    db.prepare('UPDATE items SET container_id = NULL WHERE container_id = ?').run(c.id);
+    db.prepare('UPDATE containers SET household_id = NULL, name = NULL, claimed_at = NULL WHERE id = ?').run(c.id);
+  });
+  return { ok: true };
+});
+
+// Add food into a container (one item per container)
+route('POST', '/api/containers/:id/item', async (req, res, { ctx, params, body }) => {
+  getContainer(ctx, params.id);
+  return { item: insertItem(ctx, { ...body, containerId: params.id }) };
+});
+
+// Take the food out of the box but keep tracking it (e.g. moved to a plate)
+route('POST', '/api/containers/:id/empty', async (req, res, { ctx, params }) => {
+  const c = getContainer(ctx, params.id);
+  db.prepare('UPDATE items SET container_id = NULL WHERE container_id = ?').run(c.id);
+  return { container: containerView(ctx, c) };
+});
+
+// Printable sample stickers for presentations: always keeps 6 unclaimed sample codes available
+route('GET', '/api/samples', async () => {
+  let rows = db.prepare('SELECT code, size FROM containers WHERE is_sample = 1 AND household_id IS NULL ORDER BY id LIMIT 6').all();
+  if (rows.length < 6) {
+    const ins = db.prepare("INSERT INTO containers (code, size, product, is_sample) VALUES (?, ?, 'Sample sticker', 1)");
+    const sizes = ['500 ml', '1.0 L', '1.5 L', '750 ml', '1.0 L', '500 ml'];
+    for (let i = rows.length; i < 6; i++) ins.run(newCode(), sizes[i]);
+    rows = db.prepare('SELECT code, size FROM containers WHERE is_sample = 1 AND household_id IS NULL ORDER BY id LIMIT 6').all();
+  }
+  return { samples: rows };
+}, open);
+
+// --- shop: FreshTrack makes money by selling QR container sets (checkout is simulated) ---
+const PRODUCTS = [
+  { id: 'starter', name: 'Starter Set', tag: 'For students', price: 49, specs: [['500 ml', 2], ['1.0 L', 2]], desc: '2 × 500 ml and 2 × 1.0 L QR containers' },
+  { id: 'family', name: 'Family Set', tag: 'Most popular', price: 89, specs: [['500 ml', 2], ['1.0 L', 4], ['1.5 L', 2]], desc: '2 × 500 ml, 4 × 1.0 L and 2 × 1.5 L QR containers' },
+  { id: 'mealprep', name: 'Meal Prep Set', tag: 'Weekly prep', price: 99, specs: [['750 ml', 10]], desc: '10 × 750 ml QR containers for a week of lunches' },
+  { id: 'single', name: 'Single Container', tag: 'Add-on', price: 12.9, specs: [['1.0 L', 1]], desc: '1 × 1.0 L QR container' },
+  { id: 'stickers', name: 'QR Sticker Pack', tag: 'Use your own boxes', price: 9.9, specs: [['Own container', 10]], desc: '10 waterproof QR stickers for containers you already own' },
+].map((p) => ({ ...p, containers: p.specs.reduce((a, [, n]) => a + n, 0) }));
+
+route('GET', '/api/shop', async (req, res, { ctx }) => ({
+  products: PRODUCTS,
+  orders: db.prepare('SELECT * FROM orders WHERE household_id = ? ORDER BY id DESC LIMIT 20').all(ctx.household.id),
+}));
+
+route('POST', '/api/shop/order', async (req, res, { ctx, body }) => {
+  const p = PRODUCTS.find((x) => x.id === body.productId);
+  if (!p) throw bad('Please choose a product');
+  const qty = Math.floor(num(body.qty, { min: 1, max: 5, name: 'Quantity', def: 1 }));
+  if (!['fpx', 'card', 'ewallet'].includes(body.payment)) throw bad('Please choose a payment method');
+  str(body.address, { min: 10, max: 200, name: 'Delivery address' });
+  const total = L.round(p.price * qty);
+  const created = tx(() => {
+    const ids = createContainers(ctx, p.specs.map(([size, n]) => [size, n * qty]), p.name);
+    db.prepare('INSERT INTO orders (user_id, household_id, product_id, product_name, qty, containers, amount) VALUES (?, ?, ?, ?, ?, ?, ?)').run(
+      ctx.user.id, ctx.household.id, p.id, p.name, qty, ids.length, total);
+    return ids.length;
+  });
+  return { ok: true, product: p.name, qty, amount: total, containers: created };
 });
 
 // ---------------- static files ----------------
@@ -795,6 +942,8 @@ const server = http.createServer(async (req, res) => {
   res.setHeader('Referrer-Policy', 'same-origin');
   if (!url.pathname.startsWith('/api/')) {
     if (req.method !== 'GET' && req.method !== 'HEAD') return notFound(res);
+    const qr = url.pathname.match(/^\/c\/([A-Za-z0-9-]{4,20})\/?$/);
+    if (qr) { res.writeHead(302, { Location: `/app#/c/${encodeURIComponent(qr[1].toUpperCase())}` }); return res.end(); }
     return serveStatic(req, res, url.pathname);
   }
   try {

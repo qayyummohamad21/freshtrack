@@ -2,9 +2,10 @@
 const { db } = require('./db');
 const { CATEGORIES, CATALOG_BY_KEY, RECIPES, EMOJI } = require('./seed-data');
 
-const FREE_ITEM_LIMIT = 25;
-const FREE_RECIPE_LIMIT = 3;
-const PLUS_PRICE = 5.9;
+// FreshTrack is free: every feature is unlocked. Revenue comes from QR container sets.
+const FREE_ITEM_LIMIT = null;
+const FREE_RECIPE_LIMIT = null;
+const PLUS_PRICE = 0;
 
 // ---------- dates (local server time zone, default Asia/Kuala_Lumpur) ----------
 function fmtDate(d) {
@@ -33,16 +34,8 @@ const round = (n, p = 2) => Math.round(n * 10 ** p) / 10 ** p;
 // ---------- plan / household context ----------
 function getContext(user) {
   const household = db.prepare('SELECT * FROM households WHERE id = ?').get(user.household_id);
-  let plan = user.plan;
-  let planSource = 'own';
-  if (plan !== 'plus' && household && household.owner_id && household.owner_id !== user.id) {
-    const owner = db.prepare('SELECT plan FROM users WHERE id = ?').get(household.owner_id);
-    if (owner && owner.plan === 'plus') {
-      plan = 'plus';
-      planSource = 'household';
-    }
-  }
-  return { user, household, plan, isPlus: plan === 'plus', planSource };
+  // All features are free for everyone (isPlus kept so existing feature code stays unlocked)
+  return { user, household, plan: 'free', isPlus: true, planSource: 'free' };
 }
 
 // ---------- priority engine ----------
@@ -81,7 +74,8 @@ function itemView(it, remindDays, t = today()) {
 // Rank: soonest expiry first; ties broken by higher value (more money at risk)
 function rankedItems(householdId, remindDays) {
   const t = today();
-  const rows = db.prepare('SELECT * FROM items WHERE household_id = ?').all(householdId);
+  const rows = db.prepare(`SELECT i.*, c.name AS container_name, c.code AS container_code
+    FROM items i LEFT JOIN containers c ON c.id = i.container_id WHERE i.household_id = ?`).all(householdId);
   const list = rows.map((r) => itemView(r, remindDays, t));
   list.sort((a, b) => a.daysLeft - b.daysLeft || b.price - a.price || a.name.localeCompare(b.name));
   list.forEach((it, i) => (it.rank = i + 1));
@@ -172,9 +166,9 @@ function logEvent({ householdId, userId, item, type, qty, reason }) {
   const unitPrice = item.qty > 0 ? item.price / item.qty : 0;
   const value = round(unitPrice * qty);
   db.prepare(
-    `INSERT INTO item_events (household_id, user_id, name, catalog_key, category, type, qty, unit, value, reason, date)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  ).run(householdId, userId, item.name, item.catalog_key, item.category, type, qty, item.unit, value, reason || null, today());
+    `INSERT INTO item_events (household_id, user_id, name, catalog_key, category, type, qty, unit, value, reason, date, container_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).run(householdId, userId, item.name, item.catalog_key, item.category, type, qty, item.unit, value, reason || null, today(), item.container_id ?? null);
   return value;
 }
 

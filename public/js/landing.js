@@ -25,3 +25,8 @@ fetch('/api/me').then((r) => (r.ok ? r.json() : null)).then((d) => {
   const first = d.user.name.split(' ')[0].replace(/[<>&"]/g, '');
   document.getElementById('navCta').innerHTML = `<a href="/app#/dashboard" class="btn btn-primary btn-sm">Open app, ${first} →</a>`;
 }).catch(() => {});
+
+// Draw real, scannable QR codes on the example containers
+document.querySelectorAll('[data-qr]').forEach((el) => {
+  if (window.FreshQR) el.innerHTML = FreshQR.svg(location.origin + '/c/' + el.dataset.qr, { size: 96 });
+});

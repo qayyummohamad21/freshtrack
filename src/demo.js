@@ -6,20 +6,27 @@ const { today, addDays, round } = require('./logic');
 const DEMO_EMAIL = 'demo@freshtrack.my';
 const DEMO_PASSWORD = 'demo1234';
 
-// [catalog key, qty, days until expiry, storage]
+// Demo QR containers: fixed codes so printed demo stickers always work
+const DEMO_CONTAINERS = [
+  ['A', 'FT-DEMOA', '1.0 L', 'fridge'], ['B', 'FT-DEMOB', '1.5 L', 'fridge'], ['C', 'FT-DEMOC', '1.5 L', 'fridge'],
+  ['D', 'FT-DEMOD', '500 ml', 'fridge'], ['E', 'FT-DEMOE', '1.0 L', 'fridge'], ['F', 'FT-DEMOF', '500 ml', 'freezer'],
+  ['G', 'FT-DEMOG', '1.0 L', 'fridge'], ['H', 'FT-DEMOH', '1.5 L', 'fridge'], ['I', 'FT-DEMOI', '1.0 L', 'fridge'],
+];
+
+// [catalog key, qty, days until expiry, storage, container letter]
 const DEMO_ITEMS = [
-  ['bean_sprouts', 1, -1, 'fridge'],
-  ['spinach', 1, 0, 'fridge'],
-  ['chicken', 1, 1, 'fridge'],
-  ['kangkung', 1, 1, 'fridge'],
+  ['bean_sprouts', 1, -1, 'fridge', 'G'],
+  ['spinach', 1, 0, 'fridge', 'B'],
+  ['chicken', 1, 1, 'fridge', 'A'],
+  ['kangkung', 1, 1, 'fridge', 'C'],
   ['milk', 1, 2, 'fridge'],
   ['banana', 4, 2, 'counter'],
-  ['tofu', 2, 3, 'fridge'],
+  ['tofu', 2, 3, 'fridge', 'D'],
   ['bread', 1, 3, 'counter'],
   ['papaya', 1, 4, 'counter'],
-  ['broccoli', 1, 4, 'fridge'],
+  ['broccoli', 1, 4, 'fridge', 'H'],
   ['tomato', 4, 5, 'fridge'],
-  ['cucumber', 2, 5, 'fridge'],
+  ['cucumber', 2, 5, 'fridge', 'I'],
   ['yogurt', 3, 6, 'fridge'],
   ['chili', 1, 8, 'fridge'],
   ['eggs', 10, 12, 'fridge'],
@@ -40,17 +47,23 @@ function seedDemoData(user) {
   const t = today();
   const hid = user.household_id;
   tx(() => {
-    for (const tbl of ['items', 'item_events', 'shopping']) db.prepare(`DELETE FROM ${tbl} WHERE household_id = ?`).run(hid);
+    for (const tbl of ['items', 'item_events', 'shopping', 'orders']) db.prepare(`DELETE FROM ${tbl} WHERE household_id = ?`).run(hid);
+    db.prepare("DELETE FROM containers WHERE household_id = ? OR code LIKE 'FT-DEMO%'").run(hid);
+    const insC = db.prepare("INSERT INTO containers (code, household_id, name, size, location, product, claimed_at) VALUES (?, ?, ?, ?, ?, ?, datetime('now', 'localtime'))");
+    const cid = {};
+    for (const [letter, code, size, loc] of DEMO_CONTAINERS) cid[letter] = Number(insC.run(code, hid, `Container ${letter}`, size, loc, 'ABCD'.includes(letter) ? 'Starter Set' : 'Single Container').lastInsertRowid);
     for (const tbl of ['meal_logs', 'meal_plans', 'notif_reads']) db.prepare(`DELETE FROM ${tbl} WHERE user_id = ?`).run(user.id);
     db.prepare("UPDATE users SET plan = 'free', plus_since = NULL, cal_goal = 1800, protein_goal = 90, carbs_goal = 220, fat_goal = 60, sugar_goal = 30, diet = 'any', remind_days = 3 WHERE id = ?").run(user.id);
 
-    const insItem = db.prepare(`INSERT INTO items (household_id, added_by, name, catalog_key, category, qty, unit, price, storage, purchase_date, expiry_date)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
-    for (const [k, qty, d, storage] of DEMO_ITEMS) {
+    const insItem = db.prepare(`INSERT INTO items (household_id, added_by, name, catalog_key, category, qty, unit, price, storage, purchase_date, expiry_date, container_id)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+    for (const [k, qty, d, storage, box] of DEMO_ITEMS) {
       const c = CATALOG_BY_KEY[k];
       const purchased = addDays(t, Math.min(-1, d - c.d));
-      insItem.run(hid, user.id, c.n, k, c.c, qty, c.u, round(c.p * qty), storage, purchased, addDays(t, d));
+      insItem.run(hid, user.id, c.n, k, c.c, qty, c.u, round(c.p * qty), storage, purchased, addDays(t, d), box ? cid[box] : null);
     }
+    db.prepare("INSERT INTO orders (user_id, household_id, product_id, product_name, qty, containers, amount, created_at) VALUES (?, ?, 'starter', 'Starter Set', 1, 4, 49, datetime('now', '-60 days'))").run(user.id, hid);
+    db.prepare("INSERT INTO orders (user_id, household_id, product_id, product_name, qty, containers, amount, created_at) VALUES (?, ?, 'single', 'Single Container', 5, 5, 64.5, datetime('now', '-20 days'))").run(user.id, hid);
 
     // 8 weeks of history with an improving waste trend
     const insEv = db.prepare(`INSERT INTO item_events (household_id, user_id, name, catalog_key, category, type, qty, unit, value, reason, date)

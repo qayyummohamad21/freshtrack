@@ -136,3 +136,30 @@ details p { margin: .8rem 0 0; color: var(--ink-2); }
   .hero { padding-top: 2.5rem; }
   .section { padding: 3.5rem 0; }
 }
+
+/* smart containers section */
+.boxes-demo { display: flex; justify-content: center; gap: 1.6rem; flex-wrap: wrap; margin-bottom: 2.5rem; }
+.tub { width: 200px; display: flex; flex-direction: column; align-items: center; }
+.tub .lid { width: 100%; padding: 14px 0 12px; border-radius: 18px 18px 8px 8px; background: linear-gradient(180deg, var(--green-500), var(--green-700)); display: grid; place-items: center; box-shadow: var(--shadow); position: relative; z-index: 1; }
+.tub .qr { background: #fff; padding: 6px; border-radius: 10px; line-height: 0; }
+.tub-body { width: 92%; margin-top: -6px; padding: 18px 12px 14px; border-radius: 0 0 26px 26px; background: rgba(255, 255, 255, .75); border: 2px solid var(--green-200); border-top: 0; text-align: center; display: flex; flex-direction: column; gap: 2px; }
+.tub-body span { font-size: .85rem; color: var(--ink-2); }
+.tub.empty .lid { background: linear-gradient(180deg, #94a3b8, #64748b); }
+.tub.empty .tub-body { border-color: var(--line); }
+.steps4 { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; }
+.steps4 li { padding: 1.3rem; background: #fff; border: 1px solid var(--line); border-radius: var(--radius-lg); }
+.steps4 li > span { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: var(--green-600); color: #fff; font-weight: 800; margin-bottom: .7rem; }
+.steps4 b { display: block; margin-bottom: .3rem; }
+.steps4 p { margin: 0; font-size: .92rem; color: var(--ink-2); }
+/* shop */
+.shop { display: grid; grid-template-columns: repeat(5, 1fr); gap: 1rem; }
+.shop .item { position: relative; display: flex; flex-direction: column; padding: 1.3rem; background: #fff; border: 1px solid var(--line); border-radius: 20px; }
+.shop .item.featured { border: 2px solid var(--green-600); box-shadow: var(--shadow); }
+.shop .item .badge { align-self: flex-start; }
+.shop .pe { font-size: 2.4rem; margin-bottom: .4rem; }
+.shop h3 { font-size: 1.05rem; margin: .6rem 0 .3rem; }
+.shop p { font-size: .88rem; color: var(--ink-2); flex: 1; }
+.shop .pp { font-size: 1.6rem; font-weight: 800; letter-spacing: -.02em; }
+.shop .ribbon { background: var(--green-600); }
+@media (max-width: 1100px) { .shop { grid-template-columns: repeat(3, 1fr); } .steps4 { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 760px) { .shop, .steps4 { grid-template-columns: 1fr; } }
